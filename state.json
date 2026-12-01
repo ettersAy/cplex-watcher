@@ -70,10 +70,10 @@
       "hasShowtimes": false,
       "showtime": null,
       "url": "https://www.cineplex.com/movie/josephine",
-      "lastCheckedAt": "2026-12-01T13:00:42.169563+00:00",
+      "lastCheckedAt": "2026-12-01T13:30:38.056703+00:00",
       "lastCheckStatus": "success",
       "nationalAlerted": true
     }
   },
-  "lastTicketCheckSlot": 997850
+  "lastTicketCheckSlot": 997851
 }
