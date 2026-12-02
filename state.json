@@ -67,13 +67,19 @@
       "releaseDate": "2026-11-27T00:00:00",
       "city": "Montr\u00e9al",
       "nationalHasShowtimes": true,
-      "hasShowtimes": false,
-      "showtime": null,
+      "hasShowtimes": true,
+      "showtime": {
+        "theatreId": 9109,
+        "theatreName": "Cin\u00e9ma Cineplex Forum et VIP",
+        "showtimeId": 500397,
+        "startsAt": "2026-12-04T12:30:00"
+      },
       "url": "https://www.cineplex.com/movie/josephine",
-      "lastCheckedAt": "2026-12-02T04:00:31.566748+00:00",
+      "lastCheckedAt": "2026-12-02T04:30:31.342928+00:00",
       "lastCheckStatus": "success",
-      "nationalAlerted": true
+      "nationalAlerted": true,
+      "alerted": true
     }
   },
-  "lastTicketCheckSlot": 997880
+  "lastTicketCheckSlot": 997881
 }
