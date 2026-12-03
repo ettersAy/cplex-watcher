@@ -49,5 +49,13 @@
       "e515dd77ff1d704816c0fa65c0d5ac48d22573c6ae4a099925aef05407d84b4a"
     ],
     "salesStartedAt": "2026-12-02T04:30:31.342928+00:00"
+  },
+  {
+    "url": "https://www.cineplex.com/movie/behemoth",
+    "name": "Behemoth!",
+    "salesStartedAt": "2026-12-03T18:35:25.961899+00:00",
+    "subscribers": [
+      "e515dd77ff1d704816c0fa65c0d5ac48d22573c6ae4a099925aef05407d84b4a"
+    ]
   }
 ]
