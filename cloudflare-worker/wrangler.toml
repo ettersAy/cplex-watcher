@@ -3,7 +3,7 @@ main = "src.js"
 compatibility_date = "2026-09-13"
 
 [triggers]
-# Check the current ticket slot and Saturday-noon reminder; retry incomplete work.
+# Check seat and ticket slots, plus Saturday-noon reminders.
 crons = ["*/5 * * * *"]
 
 [vars]
@@ -12,3 +12,6 @@ UI_ORIGIN = "https://ettersay.github.io"
 
 # Roll out only after the matching GitHub workflow is on main.
 TICKET_SCHEDULER_ENABLED = "true"
+
+# Enable after the matching seat workflow is on main.
+SEAT_SCHEDULER_ENABLED = "true"

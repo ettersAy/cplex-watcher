@@ -515,3 +515,9 @@ Ticket workflows use `queue: max` and check out the latest `main` when starting,
 | `movies.json` | Active canonical Cineplex URLs. |
 | `state.json` | Latest status, last check, alert flag, and failure details. |
 | `web/` | Static admin interface. |
+
+### Five-minute seat scheduler
+
+The existing Cloudflare cron dispatches `Seat check seat-check-…` in five-minute UTC slots when `SEAT_SCHEDULER_ENABLED=true` and an enabled watch has an enabled showtime. The seat workflow stays on GitHub Actions and retains its existing scheduled fallback. A busy seat workflow or a successful run for the current slot suppresses another dispatch. Runner delays can still affect scan start time.
+
+Merge the seat workflow before deploying the Worker. Verify successive automatic run titles and the actual per-showtime scan timestamps in `seat-watch.log`. Turn off `SEAT_SCHEDULER_ENABLED` and redeploy to fall back to the GitHub schedule. This does not change seat ranges or Telegram preferences.
