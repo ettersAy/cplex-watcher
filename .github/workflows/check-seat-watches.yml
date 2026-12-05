@@ -1,4 +1,5 @@
 name: Check Cineplex seat watches
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'scan' && startsWith(inputs.request_id, 'seat-check-') && format('Seat check {0}', inputs.request_id) || 'Check Cineplex seat watches' }}
 
 on:
   schedule:
