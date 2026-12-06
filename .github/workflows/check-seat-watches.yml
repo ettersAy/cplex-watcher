@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: scan, create, edit, stop, delete, add_showtime, stop_showtime, refresh, or watch_preview
+        description: scan, create, edit, stop, delete, add_showtime, stop_showtime, refresh, watch_preview, or follow_preview
         required: false
         default: scan
         type: string
@@ -28,18 +28,25 @@ on:
         required: false
         type: string
 
+      recipient_key:
+        description: Private Telegram follower key
+        required: false
+        type: string
+
 permissions:
   contents: write
 
 concurrency:
   group: seat-watch-write
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - uses: actions/setup-python@v5
         with:
@@ -52,8 +59,12 @@ jobs:
         env:
           SEAT_OPERATION: ${{ inputs.operation }}
           SEAT_WATCH_ID: ${{ inputs.watch_id }}
+          SEAT_RECIPIENT: ${{ inputs.recipient_key }}
+          TELEGRAM_PREFERENCES_KEY: ${{ secrets.TELEGRAM_PREFERENCES_KEY }}
+          TELEGRAM_RECIPIENTS: ${{ secrets.TELEGRAM_CHAT_IDS || secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS: ${{ secrets.TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS }}
           SEAT_PAYLOAD: ${{ inputs.payload }}
-        run: python seat_watch_command.py "$SEAT_OPERATION" --watch-id "$SEAT_WATCH_ID" --payload "$SEAT_PAYLOAD" > command-result.json
+        run: python seat_watch_command.py "$SEAT_OPERATION" --watch-id "$SEAT_WATCH_ID" --payload "$SEAT_PAYLOAD" --recipient "$SEAT_RECIPIENT" > command-result.json
 
       - name: Scan configured seat watches
         if: github.event_name != 'workflow_dispatch' || inputs.operation == 'scan' || ((inputs.operation == 'create' || inputs.operation == 'edit' || inputs.operation == 'add_showtime' || inputs.operation == 'refresh' || inputs.operation == 'watch_preview') && steps.command.outcome == 'success')
@@ -61,41 +72,80 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_PREFERENCES_KEY: ${{ secrets.TELEGRAM_PREFERENCES_KEY }}
           TELEGRAM_RECIPIENTS: ${{ secrets.TELEGRAM_CHAT_IDS || secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS: ${{ secrets.TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS }}
         run: python seat_watcher.py scan --notify ${{ inputs.operation == 'refresh' && format('--watch-id {0}', inputs.watch_id) || '' }}
 
+      - name: Save seat-watch state and logs
+        id: save
+        if: always()
+        env:
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          git config user.name "Cineplex Seat Watcher"
+          git config user.email "actions@github.com"
+          git add seat-watches.json seat-watch-state.json available-seat-list.json seat-watch.log
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "Update seat watcher state"
+          for attempt in 1 2 3; do
+            if ! git pull --rebase origin main; then
+              git rebase --abort
+              if [[ -n "$OPERATION" && "$OPERATION" != scan ]]; then
+                echo "::error::Could not save the seat-watch command due to a concurrent update."
+                exit 1
+              fi
+              echo "::warning::Discarded stale scan state; the next scan will use the newer configuration."
+              exit 0
+            fi
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
+
       - name: Send command result to Telegram
-        if: github.event_name == 'workflow_dispatch' && inputs.operation != 'scan' && inputs.chat_id != '' && always()
+        if: github.event_name == 'workflow_dispatch' && inputs.operation != 'scan' && (inputs.chat_id != '' || inputs.recipient_key != '') && always()
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_RECIPIENTS: ${{ inputs.chat_id }}
+          TELEGRAM_RECIPIENTS: ${{ secrets.TELEGRAM_CHAT_IDS || secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS: ${{ secrets.TELEGRAM_GEORGE_MICHAEL_ALERT_CHAT_IDS }}
+          TELEGRAM_PREFERENCES_KEY: ${{ secrets.TELEGRAM_PREFERENCES_KEY }}
+          COMMAND_CHAT: ${{ inputs.chat_id }}
+          COMMAND_RECIPIENT: ${{ inputs.recipient_key }}
+          SAVE_OUTCOME: ${{ steps.save.outcome }}
         run: |
           python - <<'PY'
           import html
           import json
           import os
           from pathlib import Path
+          from notification_preferences import configured_recipients, telegram_chat_ids
           from seat_watch_command import command_result_html
           from watcher import send_telegram
 
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          destination = os.environ["COMMAND_CHAT"]
+          owners = ""
+          if os.environ["COMMAND_RECIPIENT"]:
+              owners, _, recipients = configured_recipients()
+              destination = recipients.get(os.environ["COMMAND_RECIPIENT"])
+              if not destination:
+                  raise SystemExit("Seat-watch reply recipient is not configured")
+          if not destination:
+              raise SystemExit("Seat-watch reply has no destination")
           try:
               result = json.loads(Path("command-result.json").read_text())
-              text = f"❌ <b>Seat-watch request failed</b>\n\n{html.escape(result['error'])}" if result.get("error") else command_result_html(result)
-          except (OSError, json.JSONDecodeError, KeyError) as error:
-              text = f"❌ <b>Seat-watch request failed</b>\n\n{html.escape(str(error))}"
-          send_telegram(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_RECIPIENTS"], text, parse_mode="HTML")
+          except (OSError, json.JSONDecodeError):
+              result = {"error": "The request could not be processed. Please try again."}
+          if os.environ["SAVE_OUTCOME"] != "success":
+              result = {"error": "The watch could not be saved. Please send the command again."}
+          text = f"❌ <b>Seat-watch request failed</b>\n\n{html.escape(result['error'])}" if result.get("error") else command_result_html(result)
+          try:
+              send_telegram(token, destination, text, parse_mode="HTML")
+              print("Telegram accepted seat-watch command reply")
+          finally:
+              if result.get("friendAdded"):
+                  title = html.escape(result["watch"]["name"])
+                  showtime = html.escape(result["watch"]["showtimes"][result["showtimeId"]].get("displayTime", result["showtimeId"]))
+                  for owner in telegram_chat_ids(owners):
+                      send_telegram(token, owner, f"👥 A friend started watching seats for <b>{title}</b> · {showtime}. Your own watch is unchanged.", parse_mode="HTML")
           PY
-
-      - name: Save seat-watch state and logs
-        run: |
-          git config user.name "Cineplex Seat Watcher"
-          git config user.email "actions@github.com"
-          git add seat-watches.json seat-watch-state.json available-seat-list.json seat-watch.log
-          if ! git diff --cached --quiet; then
-            git commit -m "Update seat watcher state"
-            if ! git pull --rebase origin main; then
-              git rebase --abort
-              echo "::warning::Discarded stale scan state because a newer seat-watch edit changed the same files. The next scheduled scan will use the newer configuration."
-              exit 0
-            fi
-            git push origin HEAD:main
-          fi

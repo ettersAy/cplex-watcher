@@ -48,6 +48,7 @@ globalThis.fetch = async (url, options) => {
   } });
   if (url.includes("/contents/seat-watches.json")) return seatStateUnavailable ? new Response(null, { status: 503 })
     : Response.json({ content: Buffer.from(JSON.stringify({ watches: seats })).toString("base64") });
+  if (url.includes("/contents/seat-watch-state.json")) return Response.json({ content: Buffer.from(JSON.stringify({ watches: {} })).toString("base64") });
   if (url.endsWith("/dispatches")) {
     dispatchCount += 1;
     dispatched.push({ url, ...JSON.parse(options.body) });
@@ -208,3 +209,29 @@ try {
 }
 assert.equal(errors.length, 2);
 console.log("Personal watch webhook checks passed");
+
+dispatchFails = false;
+const sharedUrl = "https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405740";
+await command(`/watchseat ${sharedUrl}`, "101", "group");
+await command(`/watchseat ${sharedUrl}`, "301");
+const before = dispatched.length;
+await command(`/watchseat@cplxwatcher_bot ${sharedUrl}`);
+const seatDispatch = dispatched.at(-1).inputs;
+assert.equal(dispatched.length, before + 1);
+assert.equal(seatDispatch.operation, "follow_preview");
+assert.equal(seatDispatch.recipient_key, friend);
+assert.equal(seatDispatch.chat_id, "");
+assert.deepEqual(JSON.parse(seatDispatch.payload), { theatreId: "9406", showtimeId: "405740" });
+assert.match(sent.at(-1).text, /confirm when your watch is saved/);
+await command(`/watchseat ${sharedUrl}`, "201");
+assert.equal(dispatched.at(-1).inputs.recipient_key, owner);
+await command("/stopshowtime Dune 405740");
+assert.equal(dispatched.length, before + 2, "friend cannot stop a shared watch");
+seats.visible.theatreName = "Cineplex";
+seats.visible.theatreId = "9406";
+seats.visible.showtimes["405740"] = { enabled: true, startsAt: "2099-12-14T18:00:00", subscribers: [friend] };
+seats.visible.showtimes["405743"] = { enabled: true, startsAt: "2099-12-15T18:00:00", subscribers: [secondFriend] };
+await command("/listseats");
+assert.match(sent.at(-1).text, /Your seat watches/);
+assert.match(sent.at(-1).text, /showtimeId=405740/);
+assert.doesNotMatch(sent.at(-1).text, /405743|Web interface/);

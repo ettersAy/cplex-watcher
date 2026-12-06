@@ -237,8 +237,8 @@ class RemindersTest(unittest.TestCase):
     def test_seat_scan_uses_personal_recipient_filter(self):
         save_preferences(self.root, {self.owner: {"stoppedWatches": ["seat:dune"]}})
         def scan(_root, **kwargs):
-            kwargs["notify_watch"]("dune", "Muted seat alert")
-            kwargs["notify_watch"]("other", "Another seat alert")
+            kwargs["notify_watch"]("dune", {}, "Muted seat alert")
+            kwargs["notify_watch"]("other", {}, "Another seat alert")
             return {}
         with patch("sys.argv", ["seat_watcher.py", "scan", "--notify", "--root", str(self.root)]), patch.object(seat_watcher, "scan_all", side_effect=scan), patch("watcher.request_json") as telegram, patch("sys.stdout", new=io.StringIO()):
             telegram.return_value = {"ok": True}
