@@ -56,7 +56,10 @@
           "isShowtimeEnabledOnline": true,
           "seatsRemaining": 0,
           "isSoldOut": true,
-          "auditorium": "Salle 13 - IMAX"
+          "auditorium": "Salle 13 - IMAX",
+          "subscribers": [
+            "e515dd77ff1d704816c0fa65c0d5ac48d22573c6ae4a099925aef05407d84b4a"
+          ]
         },
         "405741": {
           "enabled": true,
