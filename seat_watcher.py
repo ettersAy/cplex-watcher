@@ -317,7 +317,7 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
 
     `fetch_json` and `notify` are injected by tests. `notify(text)` must raise on
     delivery failure; an alert failure is logged but does not erase seat state.
-    `notify_watch(watch_id, text)` lets production apply per-watch recipient preferences.
+    `notify_watch(watch_id, showtime, text)` lets production apply per-watch recipient preferences.
     """
     config_path = root / "seat-watches.json"
     state_path = root / "seat-watch-state.json"
@@ -338,7 +338,6 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
             continue
         if not watch.get("enabled"):
             continue
-        send_notification = (lambda text: notify_watch(current_watch_id, text)) if notify_watch else notify
         result["watches"] += 1
         theatre_id = str(watch["theatreId"])
         watch_name = str(watch["name"])
@@ -349,6 +348,7 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
                 continue
             result["showtimes"] += 1
             showtime_id = str(showtime_id)
+            send_notification = (lambda text: notify_watch(current_watch_id, showtime, text)) if notify_watch else notify
             current = watch_state.setdefault("showtimes", {}).setdefault(showtime_id, {})
             try:
                 selected = current.get("selectedSeats", {})
@@ -442,16 +442,23 @@ def main() -> None:
         recipients = os.getenv("TELEGRAM_RECIPIENTS") or os.getenv("TELEGRAM_CHAT_IDS") or os.getenv("TELEGRAM_CHAT_ID")
         if not token or not recipients:
             raise SystemExit("seat watcher notification requested but Telegram secrets are not configured")
-        from watcher import send_telegram, telegram_chat_ids
-        from notification_preferences import load_preferences, recipient_key, watches_enabled
+        from watcher import send_telegram
+        from notification_preferences import configured_recipients, load_preferences, recipient_key, seat_chat_ids, watches_enabled
 
         preferences = load_preferences(args.root)
-        # Resolve preferences before scanning so a missing key cannot consume a new-seat alert.
-        chat_preferences = {chat_id: preferences.get(recipient_key(chat_id), {})
-                            for chat_id in telegram_chat_ids(recipients)}
-        notify_watch = lambda watch_id, text: send_telegram(
-            token, ",".join(chat_id for chat_id, preference in chat_preferences.items()
-                            if watches_enabled(preference, f"seat:{watch_id}")), text, parse_mode="HTML")
+        default, _, configured = configured_recipients()
+
+        def notify_watch(watch_id, showtime, text):
+            errors = []
+            for chat_id in seat_chat_ids(showtime, default, configured):
+                if not watches_enabled(preferences.get(recipient_key(chat_id), {}), f"seat:{watch_id}"):
+                    continue
+                try:
+                    send_telegram(token, chat_id, text, parse_mode="HTML")
+                except (OSError, ValueError) as error:
+                    errors.append(error)
+            if errors:
+                raise errors[0]
     try:
         result = scan_all(args.root, notify_watch=notify_watch, watch_id=args.watch_id)
     except (OSError, ValueError, HTTPError, URLError, json.JSONDecodeError) as error:

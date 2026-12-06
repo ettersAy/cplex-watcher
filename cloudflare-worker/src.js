@@ -275,7 +275,7 @@ async function dispatchConfirmedTicket(env, confirmation, recipientKey) {
   if (!response.ok) throw new Error(`Ticket confirmation dispatch failed: HTTP ${response.status}`);
 }
 
-async function dispatchSeatWatch(env, operation, watchId, payload, requestId, chatId) {
+async function dispatchSeatWatch(env, operation, watchId, payload, requestId, chatId, recipientKey = "") {
   if (!env.GITHUB_ACTIONS_TOKEN || !env.GITHUB_REPOSITORY) {
     throw new Error("GitHub Actions dispatch is not configured");
   }
@@ -288,7 +288,7 @@ async function dispatchSeatWatch(env, operation, watchId, payload, requestId, ch
       "user-agent": "CineplexTicketWatcher",
       "x-github-api-version": "2022-11-28",
     },
-    body: JSON.stringify({ ref: "main", inputs: { operation, watch_id: watchId, payload: JSON.stringify(payload), request_id: requestId, chat_id: chatId } }),
+    body: JSON.stringify({ ref: "main", inputs: { operation, watch_id: watchId, payload: JSON.stringify(payload), request_id: requestId, chat_id: chatId, ...(recipientKey ? { recipient_key: recipientKey } : {}) } }),
   });
   if (!response.ok) throw new Error(`GitHub Actions seat-watch dispatch failed: ${await response.text()}`);
 }
@@ -689,18 +689,14 @@ async function handleStopShowtime(env, chatId, value) {
   }
 }
 
-async function handleWatchSeat(env, chatId, value) {
+async function handleWatchSeat(env, chatId, value, recipientKey) {
   const preview = parseSeatPreviewUrl(value);
   if (!preview) return telegram(env, chatId, "Use /watchseat CineplexPreviewUrl\nExample: /watchseat https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405853");
   try {
-    const watches = await getSeatWatches(env);
-    const existing = Object.values(watches).find((watch) => String(watch.theatreId) === preview.theatreId && watch.showtimes?.[preview.showtimeId]);
-    if (existing) return telegram(env, chatId, `ℹ️ #${preview.showtimeId} is already in ${existing.name}. Nothing changed.`);
     const requestId = crypto.randomUUID();
-    console.log(JSON.stringify({ event: "seat_preview_watch_requested", requestId, ...preview }));
-    await dispatchSeatWatch(env, "watch_preview", "", preview, requestId, chatId);
-    console.log(JSON.stringify({ event: "seat_preview_watch_queued", requestId, ...preview }));
-    return telegram(env, chatId, `⏳ Reading #${preview.showtimeId} from Cineplex. I will add it to its movie watch after validation.`);
+    console.log(JSON.stringify({ event: "seat_preview_follow_requested", requestId, ...preview }));
+    await dispatchSeatWatch(env, "follow_preview", "", preview, requestId, "", recipientKey);
+    return telegram(env, chatId, `⏳ Checking showtime #${preview.showtimeId}. I’ll confirm when your watch is saved.`);
   } catch (error) {
     console.error("Could not dispatch preview seat watch:", error);
     return telegram(env, chatId, "I could not start the preview seat watch. Please try again shortly.");
@@ -954,11 +950,19 @@ function seatInfoDateGroups(watch, entries) {
   ].join("\n")).join("\n\n");
 }
 
-async function handleSeatInfo(env, chatId, name) {
+function seatsForViewer(watches, viewerKey, isOwner) {
+  if (isOwner) return watches;
+  return Object.fromEntries(Object.entries(watches).map(([id, watch]) => [
+    id, { ...watch, showtimes: Object.fromEntries(Object.entries(watch.showtimes || {})
+      .filter(([, showtime]) => showtime.subscribers?.includes(viewerKey))) },
+  ]).filter(([, watch]) => Object.keys(watch.showtimes).length));
+}
+
+async function handleSeatInfo(env, chatId, name, viewerKey, isOwner = true) {
   if (!name) return telegram(env, chatId, "Use /seatinfo Watch Name\nExample: /seatinfo Dune");
   try {
     const [watches, states] = await Promise.all([getSeatWatches(env), getSeatWatchState(env)]);
-    const found = findSeatWatch(watches, name, { activeShowtimesOnly: true });
+    const found = findSeatWatch(seatsForViewer(watches, viewerKey, isOwner), name, { activeShowtimesOnly: true });
     if (!found || !found.watch.enabled) {
       return telegram(env, chatId, `No enabled seat watch named ${name}. Example: /seatinfo Dune`);
     }
@@ -995,7 +999,7 @@ async function handleSeatInfo(env, chatId, name) {
       sections.push(`❌ <b>Failed</b>\n\n${failed.map((item) => `• #${escapeHtml(item.showtimeId)} · ${escapeHtml(seatInfoTime(item.showtime))}\n  ${escapeHtml(item.error)}`).join("\n")}`);
     }
     if (!successful.length && !failed.length) sections.push("No completed seat scan yet.");
-    sections.push(`—\n🕒 Checked at ${formatTimestamp(watchState.lastCheckedAt)}\n🌐 <a href="https://ettersay.github.io/cplex-watcher/">Web interface</a> · ➕ <code>/watchshowtime ${escapeHtml(watch.name)} ShowtimeId</code> · ⏹ <code>/stopshowtime ${escapeHtml(watch.name)} ShowtimeId</code>`);
+    if (isOwner) sections.push(`—\n🕒 Checked at ${formatTimestamp(watchState.lastCheckedAt)}\n🌐 <a href="https://ettersay.github.io/cplex-watcher/">Web interface</a> · ➕ <code>/watchshowtime ${escapeHtml(watch.name)} ShowtimeId</code> · ⏹ <code>/stopshowtime ${escapeHtml(watch.name)} ShowtimeId</code>`);
     console.log(JSON.stringify({ event: "seat_watch_info_requested", watchId: found.id }));
     await telegram(env, chatId, sections.join("\n\n"), { parse_mode: "HTML" });
   } catch (error) {
@@ -1004,24 +1008,25 @@ async function handleSeatInfo(env, chatId, name) {
   }
 }
 
-async function handleSeatList(env, chatId) {
+async function handleSeatList(env, chatId, viewerKey, isOwner = true) {
   try {
-    const watches = await getSeatWatches(env);
+    const watches = seatsForViewer(await getSeatWatches(env), viewerKey, isOwner);
     const stateResult = await getSeatWatchState(env).then((states) => ({ states })).catch((error) => ({ error }));
     const enabledWatches = Object.values(watches)
       .filter((watch) => watch?.enabled && enabledSeatShowtimeIds(watch).length)
       .sort((left, right) => String(left.name).localeCompare(String(right.name)));
     console.log(JSON.stringify({ event: "seat_watch_list_requested", activeCount: enabledWatches.length }));
     if (!enabledWatches.length) {
-      await telegram(env, chatId, "🎟 <b>Seat watches</b>\n\nNo enabled seat watches. Add one from the web interface.", { parse_mode: "HTML" });
+      await telegram(env, chatId, isOwner ? "🎟 <b>Seat watches</b>\n\nNo enabled seat watches. Add one from the web interface."
+        : "No active seat watches. Use /watchseat with a Cineplex ticket link to follow a showtime.", { parse_mode: "HTML" });
       return;
     }
     const blocks = enabledWatches.map((watch) => seatWatchSummaryHtml(watch, stateResult.states?.[watch.id]));
     await telegram(env, chatId, [
-      "🎟 <b>Seat watches</b>",
+      isOwner ? "🎟 <b>Seat watches</b>" : "🎟 <b>Your seat watches</b>",
       ...(stateResult.error ? ["⚠️ Latest seat-scan details are temporarily unavailable. The watch list is still shown."] : []),
       blocks.join("\n\n"),
-      "—\n🌐 <a href=\"https://ettersay.github.io/cplex-watcher/\">Web interface</a>\n➕ <code>/watchshowtime WatchName ShowtimeId</code>",
+      ...(isOwner ? ["—\n🌐 <a href=\"https://ettersay.github.io/cplex-watcher/\">Web interface</a>\n➕ <code>/watchshowtime WatchName ShowtimeId</code>"] : []),
     ].join("\n\n"), { parse_mode: "HTML" });
   } catch (error) {
     console.error("Could not load seat watches:", error);
@@ -1158,14 +1163,14 @@ function weeklyState(preference, eligible, now, seatsUnknown = false) {
   ];
 }
 
-function activeSeatScope(seats, now) {
+function activeSeatScope(seats, now, key, owner) {
   const clock = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
     second: "2-digit", hourCycle: "h23",
   }).formatToParts(now).map(({ type, value }) => [type, value]));
   const local = `${clock.year}-${clock.month}-${clock.day}T${clock.hour}:${clock.minute}:${clock.second}`;
   return Object.entries(seats).filter(([, watch]) => watch?.enabled && Object.values(watch.showtimes || {}).some((showtime) => {
-    if (!showtime?.enabled || showtime.completed) return false;
+    if (!showtime?.enabled || showtime.completed || (key && !(owner && showtime.notifyDefaults !== false) && !showtime.subscribers?.includes(key))) return false;
     const start = showtime.showStartDateTimeUtc || showtime.startsAt;
     if (!start) return true;
     if (/^\d{4}-\d{2}-\d{2}T\d\d:\d\d(?::\d\d)?(?:\.\d+)?$/.test(start)) {
@@ -1180,16 +1185,17 @@ function accountState(label, key, context, movies, seats, now) {
   const isOwner = context.ownerKeys.has(key);
   const scoped = movies.filter((movie) => ticketScope(movie, key, isOwner));
   const ticketOn = scoped.filter((movie) => alertStatus(preference, `ticket:${movieKey(movie.url)}`) === "on").length;
-  const seatOn = isOwner && seats ? seats.filter(([id]) => alertStatus(preference, `seat:${id}`) === "on").length : 0;
-  const eligible = isOwner && seats === null && !preference.stoppedAll && !ticketOn ? null : ticketOn + seatOn;
+  const seatScope = seats === null ? [] : activeSeatScope(seats, now, key, isOwner);
+  const seatOn = seatScope.filter(([id]) => alertStatus(preference, `seat:${id}`) === "on").length;
+  const eligible = seats === null && !preference.stoppedAll && !ticketOn ? null : ticketOn + seatOn;
   const lines = [
     `👤 <b>${label}${isOwner ? " (owner)" : ""}</b>`,
     preference.stoppedAll ? "🔕 <b>Alerts off</b> · all alerts paused" : "🔔 <b>Alerts enabled</b> · individual pauses may apply",
     `Ticket alerts: ${ticketOn}/${scoped.length} subscribed titles on`,
   ];
-  if (isOwner) lines.push(seats === null ? "Seat alerts: ❔ <b>UNKNOWN</b>"
-    : `Seat alerts: ${seatOn}/${seats.length} active watches on`);
-  lines.push(...weeklyState(preference, eligible, now, isOwner && seats === null));
+  lines.push(seats === null ? "Seat alerts: ❔ <b>UNKNOWN</b>"
+    : `Seat alerts: ${seatOn}/${seatScope.length} active watches on · <code>/listseats</code>`);
+  lines.push(...weeklyState(preference, eligible, now, seats === null));
   if (key === context.viewerKey) lines.push(...watchHints(preference));
   return lines.join("\n");
 }
@@ -1258,7 +1264,7 @@ async function handleList(env, chatId, context, command) {
       command === "state" && !isOwner ? [] : getSalesStarted(env).catch(() => null),
       getManagedWatches(env),
       getWatchState(env).then((state) => ({ state })).catch(() => ({ state: {}, unavailable: true })),
-      command === "state" && isOwner ? getSeatWatches(env).then((seats) => activeSeatScope(seats, now)).catch(() => null) : null,
+      command === "state" ? getSeatWatches(env).catch(() => null) : null,
     ]);
     const { state, unavailable } = stateResult;
     const preference = context.recipients[context.viewerKey] || {};
@@ -1277,7 +1283,7 @@ async function handleList(env, chatId, context, command) {
         const paused = [...labels.keys()].filter((key) => context.recipients[key]?.stoppedAll).length;
         const remindersOff = [...labels.keys()].filter((key) => context.recipients[key]?.remindersEnabled === false).length;
         sections.push([`📊 <b>Overview</b>`, `🎟 ${stateCount(pending.length, "active ticket watch")} · ${salesStarted === null ? "sales history unavailable" : `${stateCount(started.length, "sale")} recorded`}`,
-          `🪑 ${seatResult === null ? "Seat status unavailable" : stateCount(seatResult.length, "active seat watch")} · <code>/listseats</code>`,
+          `🪑 ${seatResult === null ? "Seat status unavailable" : stateCount(activeSeatScope(seatResult, now).length, "active seat watch")} · <code>/listseats</code>`,
           ...(paused || remindersOff ? [`🔕 ${stateCount(paused, "all-alert pause")} · ${stateCount(remindersOff, "separate weekly opt-out")}. Each account manages its own settings.`] : [])].join("\n"));
         sections.push("📡 <b>Ticket checks</b>\n" + ticketHeartbeat(pending, state, unavailable, now));
         sections.push("👥 <b>Per-account settings</b>");
@@ -1366,18 +1372,22 @@ async function handleUpdate(request, env) {
     await handleNotificationPreference(env, chatId, "start", startPreference[1].trim());
     return new Response("ok");
   }
-  const watchCommand = message.text.match(/^\/watch(?:@\w+)?\s+(.+)$/i);
-  if (!allowedTelegramChatIds(env).has(chatId)) {
+  const text = message.text.trim();
+  const watchCommand = text.match(/^\/watch(?:@\w+)?(?:\s+(.+))?$/i);
+  const watchSeatCommand = text.match(/^\/watchseat(?:@\w+)?(?:\s+(.+))?$/i);
+  const seatList = /^\/listseats(?:@\w+)?$/i.test(text);
+  const seatInfo = text.match(/^\/seatinfo(?:@\w+)?(?:\s+(.+))?$/i);
+  const isOwner = allowedTelegramChatIds(env).has(chatId);
+  if (watchCommand || watchSeatCommand || seatList || seatInfo || !isOwner) {
+    if (message.chat.type !== "private" || message.from?.is_bot !== false || String(message.from.id) !== chatId) return new Response("ok");
     try {
       const recipientKey = await notificationRecipientKey(env, chatId);
-      const recipients = await getSeatWatcherFile(env, "notification-preferences.json", "recipients");
-      if (!Object.hasOwn(recipients, recipientKey)) return new Response("ok");
-      if (watchCommand) {
-        await handleWatch(env, chatId, watchCommand[1].trim());
-
-      } else {
-        await telegram(env, chatId, "Use /watch Movie Name to add to your list.\nUse /list to see your movies and /state for your settings.\nUse /stop Movie Name to unfollow one movie, or /stop all to pause your alerts.\nUse /start all to resume them.");
-      }
+      if (!isOwner && !Object.hasOwn(await getSeatWatcherFile(env, "notification-preferences.json", "recipients"), recipientKey)) return new Response("ok");
+      if (watchSeatCommand) await handleWatchSeat(env, chatId, watchSeatCommand[1] || "", recipientKey);
+      else if (watchCommand) await handleWatch(env, chatId, watchCommand[1] || "");
+      else if (seatList) await handleSeatList(env, chatId, recipientKey, isOwner);
+      else if (seatInfo) await handleSeatInfo(env, chatId, seatInfo[1] || "", recipientKey, isOwner);
+      else await telegram(env, chatId, "Use /watch Movie Name for ticket sales or /watchseat CineplexPreviewUrl for seats. Use /list and /listseats to see your watches, or /state for your settings.");
     } catch (error) {
       console.error("Could not process personal watch command:", error);
       await telegram(env, chatId, "I could not load your watch settings. Please try again shortly.");
@@ -1385,14 +1395,11 @@ async function handleUpdate(request, env) {
     return new Response("ok");
   }
 
-  const watchShowtimeCommand = message.text.match(/^\/watchshowtime(?:@\w+)?\s+(.+)$/i);
-  const watchSeatCommand = message.text.match(/^\/watchseat(?:@\w+)?\s+(.+)$/i);
-  const stopShowtimeCommand = message.text.match(/^\/stopshowtime(?:@\w+)?\s+(.+)$/i);
-  const stopSeatsCommand = message.text.match(/^\/stopseats(?:@\w+)?\s+(.+)$/i);
-  const refreshSeatsCommand = message.text.match(/^\/refreshseats(?:@\w+)?\s+(.+)$/i);
-  if (watchSeatCommand) {
-    await handleWatchSeat(env, chatId, watchSeatCommand[1]);
-  } else if (watchShowtimeCommand) {
+  const watchShowtimeCommand = text.match(/^\/watchshowtime(?:@\w+)?\s+(.+)$/i);
+  const stopShowtimeCommand = text.match(/^\/stopshowtime(?:@\w+)?\s+(.+)$/i);
+  const stopSeatsCommand = text.match(/^\/stopseats(?:@\w+)?\s+(.+)$/i);
+  const refreshSeatsCommand = text.match(/^\/refreshseats(?:@\w+)?\s+(.+)$/i);
+  if (watchShowtimeCommand) {
     await handleWatchShowtime(env, chatId, watchShowtimeCommand[1]);
   } else if (stopShowtimeCommand) {
     await handleStopShowtime(env, chatId, stopShowtimeCommand[1]);
@@ -1400,18 +1407,8 @@ async function handleUpdate(request, env) {
     await handleStopSeats(env, chatId, stopSeatsCommand[1].trim());
   } else if (refreshSeatsCommand) {
     await handleRefreshSeats(env, chatId, refreshSeatsCommand[1].trim());
-  } else if (watchCommand) {
-    await handleWatch(env, chatId, watchCommand[1].trim());
-
-  } else if (/^\/listseats(?:@\w+)?$/i.test(message.text)) {
-    await handleSeatList(env, chatId);
   } else {
-    const seatInfoCommand = message.text.match(/^\/seatinfo(?:@\w+)?\s+(.+)$/i);
-    if (seatInfoCommand) {
-      await handleSeatInfo(env, chatId, seatInfoCommand[1].trim());
-    } else {
-      await telegram(env, chatId, "Use /watch Movie Name\nUse /stopwatch Movie Name\nUse /watchseat CineplexPreviewUrl\nUse /watchshowtime Watch Name ShowtimeId\nUse /stopshowtime Watch Name ShowtimeId\nUse /stopseats Watch Name\nUse /refreshseats Watch Name\nUse /listseats and /seatinfo Watch Name for seat watches\nExample: /watchseat https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405765\n\nUse /list to see your watched movies and /state for alert and reminder settings.");
-    }
+    await telegram(env, chatId, "Use /watch Movie Name\nUse /stopwatch Movie Name\nUse /watchseat CineplexPreviewUrl\nUse /watchshowtime Watch Name ShowtimeId\nUse /stopshowtime Watch Name ShowtimeId\nUse /stopseats Watch Name\nUse /refreshseats Watch Name\nUse /listseats and /seatinfo Watch Name for seat watches\nExample: /watchseat https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405765\n\nUse /list to see your watched movies and /state for alert and reminder settings.");
   }
 
   return new Response("ok");

@@ -5,6 +5,9 @@ import argparse
 import json
 import re
 from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from notification_preferences import configured_recipients, load_preferences, telegram_chat_ids, watches_enabled
 from pathlib import Path
 
 from seat_watcher import (
@@ -157,6 +160,7 @@ def command_result_html(result):
         "stop": "Seat watch stopped",
         "delete": "Seat watch deleted",
         "refresh": "Seat watch refreshed",
+        "follow_preview": "You’re watching this showtime" if result.get("added") else "You’re already watching this showtime",
     }
     lines = [f"✅ <b>{titles[operation]}</b>", f"<b>{watch_name}</b> · {theatre_name} · #{theatre_id}"]
     showtime_id = result.get("showtimeId")
@@ -167,7 +171,11 @@ def command_result_html(result):
         lines.append(f'<a href="{url}">#{showtime_id} · {display_time}</a>')
     if operation in {"create", "edit", "add_showtime", "refresh"}:
         lines.append(f"📖 <code>/seatinfo {watch_name}</code>")
-    lines.append('🌐 <a href="https://ettersay.github.io/cplex-watcher/">Web interface</a>')
+    if operation == "follow_preview":
+        lines.append("🔕 Your seat alerts are paused." if result.get("muted") else "🔔 You’ll get an alert when matching seats open.")
+        lines.append("Use <code>/listseats</code> to see your followed showtimes.")
+    else:
+        lines.append('🌐 <a href="https://ettersay.github.io/cplex-watcher/">Web interface</a>')
     return "\n\n".join(lines)
 
 
@@ -209,7 +217,68 @@ def register_preview_watch(watches, theatre_id, showtime_id, *, fetch_detail=req
     return watch, "create"
 
 
-def run(root, operation, payload_value, watch_id):
+def ensure_upcoming(showtime):
+    start = showtime.get("showStartDateTimeUtc") or showtime.get("startsAt")
+    if showtime.get("completed") or showtime.get("isInThePast"):
+        raise ValueError("This showtime has already passed.")
+    if start:
+        when = datetime.fromisoformat(start.replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=ZoneInfo("America/Toronto"))
+        if when <= datetime.now(ZoneInfo("America/Toronto")):
+            raise ValueError("This showtime has already passed.")
+
+
+def follow_preview(watches, theatre_id, showtime_id, key, owner, *, fetch_detail=request_showtime_detail, fetch_json=request_json):
+    # Join the exact theatre/session, including a manually stopped but upcoming date.
+    watch = next((watch for watch in watches.values() if str(watch["theatreId"]) == theatre_id
+                  and showtime_id in watch["showtimes"]), None)
+    reenabled = False
+    if watch:
+        showtime = watch["showtimes"][showtime_id]
+        ensure_upcoming(showtime)
+        if not watch["enabled"] or not showtime["enabled"]:
+            if not owner:
+                raise ValueError("This showtime was disabled by the watcher owner.")
+            watch["enabled"] = showtime["enabled"] = True
+            reenabled = True
+    else:
+        detail = fetch_detail(theatre_id, showtime_id)
+        movie = watch_movie_metadata(detail)
+        metadata = showtime_display_metadata(detail, theatre_id, showtime_id)
+        ensure_upcoming(metadata)
+        movie_id = str(movie["movieId"])
+        watch_id = movie_id
+        if movie_id in watches and str(watches[movie_id]["theatreId"]) != theatre_id:
+            watch_id = f"{movie_id}-{theatre_id}"
+        watch = watches.get(watch_id)
+        if watch and not watch["enabled"] and not owner:
+            raise ValueError("Seat watching for this movie and theatre was disabled by the watcher owner.")
+        candidate = {**(watch or validate_watch({"name": movie["movie"], "theatreId": theatre_id,
+                         "theatreName": movie["theatre"], "rule": DEFAULT_RULE, "showtimes": [{"id": showtime_id}]})),
+                     "showtimes": {showtime_id: {"enabled": True}}}
+        validate_showtimes(candidate, fetch_detail=fetch_detail, fetch_json=fetch_json, details={showtime_id: detail})
+        showtime = candidate["showtimes"][showtime_id]
+        if not owner:
+            showtime["notifyDefaults"] = False
+        if watch:
+            watch["enabled"] = True
+            watch["showtimes"][showtime_id] = showtime
+        else:
+            watch = {**candidate, "id": watch_id}
+            watches[watch_id] = watch
+        if owner:
+            return watch, True
+    if owner and showtime.get("notifyDefaults", True):
+        return watch, reenabled
+    subscribers = showtime.setdefault("subscribers", [])
+    if key in subscribers:
+        return watch, reenabled
+    subscribers.append(key)
+    return watch, True
+
+
+def run(root, operation, payload_value, watch_id, recipient=""):
     config_path = root / "seat-watches.json"
     state_path = root / "seat-watch-state.json"
     available_path = root / "available-seat-list.json"
@@ -217,15 +286,26 @@ def run(root, operation, payload_value, watch_id):
     state = _read_json(state_path, {"watches": {}})
     available = _read_json(available_path, {})
     watches = config.setdefault("watches", {})
-    if operation == "watch_preview":
+    follow_result = {}
+    if operation in {"watch_preview", "follow_preview"}:
         payload = read_payload(payload_value)
         theatre_id = payload.get("theatreId")
         showtime_id = payload.get("showtimeId")
         if not isinstance(theatre_id, str) or not theatre_id.isdigit():
             raise ValueError("Theatre ID must contain digits only")
         showtime_id = valid_showtime_id(showtime_id)
-        watch, completed_operation = register_preview_watch(watches, theatre_id, showtime_id)
-        message = f"Added preview showtime #{showtime_id} to {watch['name']}."
+        if operation == "follow_preview":
+            owners, _, recipients = configured_recipients()
+            if recipient not in recipients:
+                raise ValueError("This Telegram account is not authorized for seat watches.")
+            owner = recipients[recipient] in telegram_chat_ids(owners)
+            watch, added = follow_preview(watches, theatre_id, showtime_id, recipient, owner)
+            muted = not watches_enabled(load_preferences(root).get(recipient, {}), f"seat:{watch['id']}")
+            follow_result = {"added": added, "friendAdded": added and not owner, "muted": muted}
+            completed_operation = operation
+        else:
+            watch, completed_operation = register_preview_watch(watches, theatre_id, showtime_id)
+        message = f"Saved preview showtime #{showtime_id} for {watch['name']}."
     elif operation in {"create", "edit"}:
         watch = validate_watch(read_payload(payload_value))
         target_id = watch_id
@@ -241,8 +321,12 @@ def run(root, operation, payload_value, watch_id):
             target_id = watch["id"]
             if target_id in watches:
                 raise ValueError(f"A watch for Cineplex movie #{target_id} already exists")
-        elif target_id != watch["id"]:
+        elif target_id.split("-", 1)[0] != watch["id"]:
             raise ValueError("Edited showtimes must belong to the same Cineplex movie")
+        elif old["theatreId"] == watch["theatreId"]:
+            for session, showtime in watch["showtimes"].items():
+                previous = old["showtimes"].get(session, {})
+                showtime.update({key: previous[key] for key in ("subscribers", "notifyDefaults") if key in previous})
         watches[target_id] = {**watch, "id": target_id}
         message = f"Saved seat watch {watch['name']}."
     elif operation == "stop":
@@ -298,21 +382,23 @@ def run(root, operation, payload_value, watch_id):
     return {
         "message": message,
         "watchId": watch_id or watch["id"],
-        "operation": completed_operation if operation == "watch_preview" else operation,
+        "operation": completed_operation if operation in {"watch_preview", "follow_preview"} else operation,
+        **follow_result,
         "watch": watch,
-        "showtimeId": showtime_id if operation in {"add_showtime", "stop_showtime", "watch_preview"} else None,
+        "showtimeId": showtime_id if operation in {"add_showtime", "stop_showtime", "watch_preview", "follow_preview"} else None,
     }
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("create", "edit", "stop", "delete", "add_showtime", "stop_showtime", "refresh", "watch_preview"))
+    parser.add_argument("operation", choices=("create", "edit", "stop", "delete", "add_showtime", "stop_showtime", "refresh", "watch_preview", "follow_preview"))
     parser.add_argument("--payload", default="{}")
     parser.add_argument("--watch-id", default="")
+    parser.add_argument("--recipient", default="")
     parser.add_argument("--root", type=Path, default=Path(__file__).parent)
     args = parser.parse_args()
     try:
-        print(json.dumps(run(args.root, args.operation, args.payload, args.watch_id)))
+        print(json.dumps(run(args.root, args.operation, args.payload, args.watch_id, args.recipient)))
     except (OSError, ValueError) as error:
         print(json.dumps({"error": str(error)}))
         raise SystemExit(1)

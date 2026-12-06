@@ -46,6 +46,13 @@ def save_preferences(root, preferences):
     )
 
 
+def seat_chat_ids(showtime, default, recipients):
+    """Keep legacy owner alerts and add only the followers of this session."""
+    owners = set(telegram_chat_ids(default)) if showtime.get("notifyDefaults", True) else set()
+    subscribers = showtime.get("subscribers", [])
+    return [chat_id for key, chat_id in recipients.items() if chat_id in owners or key in subscribers]
+
+
 def watches_enabled(preference, watch_key):
     return not preference.get("stoppedAll", False) and watch_key not in preference.get("stoppedWatches", [])
 

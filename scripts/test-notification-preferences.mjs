@@ -40,9 +40,9 @@ async function command(text, chatId = "101", secret = "webhook-secret", reply) {
 
 assert.equal((await command("/stop reminder", "101", "invalid")).status, 403);
 await command("/stop reminder", "301");
-await command("/watchseat Some Movie"); // Friends must not gain shared seat-management access.
+await command("/watchseat Some Movie"); // A movie name is not a valid seat preview URL.
 assert.equal(dispatched.length, 0);
-assert.match(sent.pop().text, /Use \/watch Movie Name/);
+assert.match(sent.pop().text, /Use \/watchseat CineplexPreviewUrl/);
 
 async function acceptLast() {
   const reply = { from: { id: "999", is_bot: true }, chat: { id: "101", type: "private" }, message_id: 11, text: sent.at(-1).text };

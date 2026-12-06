@@ -22,6 +22,9 @@ MONTREAL = ZoneInfo("America/Toronto")
 
 
 def active_watches(root, default, special, now):
+    from notification_preferences import recipient_key, seat_chat_ids
+
+    seat_recipients = {recipient_key(chat_id): chat_id for chat_id in telegram_chat_ids(f"{default},{special}")}
     watches = []
     for movie in json.loads((root / "movies.json").read_text()):
         slug = movie_slug(movie["url"])
@@ -31,6 +34,7 @@ def active_watches(root, default, special, now):
     for watch_id, watch in json.loads((root / "seat-watches.json").read_text())["watches"].items():
         if not watch["enabled"]:
             continue
+        audience = set()
         for showtime in watch["showtimes"].values():
             if not showtime["enabled"] or showtime.get("completed"):
                 continue
@@ -41,10 +45,11 @@ def active_watches(root, default, special, now):
                     starts = starts.replace(tzinfo=MONTREAL)
                 if starts <= now:
                     continue
+            audience.update(seat_chat_ids(showtime, default, seat_recipients))
+        if audience:
             watches.append({"key": f"seat:{watch_id}", "name": watch["name"],
                             "detail": f"seats at {watch.get('theatreName') or watch['theatreId']}",
-                            "recipients": telegram_chat_ids(default)})
-            break
+                            "recipients": sorted(audience)})
     owners = telegram_chat_ids(default)
     for watch in watches:
         watch["owners"] = owners
