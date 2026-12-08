@@ -173,6 +173,7 @@ async function checkTickets(env, scheduledTime) {
 }
 
 const SEAT_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+const SEAT_CHECK_QUEUE_GRACE_MS = 3 * SEAT_CHECK_INTERVAL_MS;
 
 async function checkSeats(env, scheduledTime) {
   const slot = Math.floor(scheduledTime / SEAT_CHECK_INTERVAL_MS);
@@ -193,8 +194,13 @@ async function checkSeats(env, scheduledTime) {
   });
   if (!response.ok) throw new Error(`Could not check seat workflow runs: HTTP ${response.status}`);
   const runs = (await response.json()).workflow_runs;
-  // Don't queue over a manual change or a fallback run in the same write group.
-  if (runs.some((run) => run.status !== "completed" ||
+  const cutoff = Date.now() - SEAT_CHECK_QUEUE_GRACE_MS;
+  // Preserve active work and let GitHub serialize writes; an orphaned queue entry must not stop future slots.
+  if (runs.some((run) =>
+    run.status === "in_progress" ||
+    (run.status !== "completed" && (
+      run.display_title === `Seat check ${requestId}` || Date.parse(run.created_at) >= cutoff
+    )) ||
     (run.display_title === `Seat check ${requestId}` && run.conclusion === "success")
   )) return;
   if (slot !== Math.floor(Date.now() / SEAT_CHECK_INTERVAL_MS)) return;
