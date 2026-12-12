@@ -81,8 +81,7 @@
       "alerted": true
     }
   },
-  "lastTicketCheckSlot": 998366,
-  "seatWatcherHealthAlert": "stale",
+  "lastTicketCheckSlot": 998367,
   "seatWatcherRunAlerts": [
     "47900463778:1:queued"
   ]
