@@ -175,6 +175,73 @@ async function checkTickets(env, scheduledTime) {
 const SEAT_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const SEAT_CHECK_QUEUE_GRACE_MS = 3 * SEAT_CHECK_INTERVAL_MS;
 
+const SEAT_RUN_QUEUE_MS = 5 * 60 * 1000;
+const SEAT_RUN_ACTIVE_MS = 3 * 60 * 1000;
+const SEAT_RUN_FAILED = new Set(["failure", "startup_failure", "timed_out", "action_required", "stale"]);
+
+function seatRunIssue(run, now) {
+  if (run.status === "completed") {
+    const age = now - Date.parse(run.updated_at);
+    if (SEAT_RUN_FAILED.has(run.conclusion) && age >= 0 && age <= 2 * 60 * 60 * 1000) {
+      return [run.conclusion, "failed (" + run.conclusion.replaceAll("_", " ") + ")"];
+    }
+    return null;
+  }
+
+  const active = run.status === "in_progress";
+  if (!active && !["queued", "pending", "waiting", "requested"].includes(run.status)) return null;
+  const age = now - Date.parse((active && run.run_started_at) || run.created_at);
+  if (!(age >= (active ? SEAT_RUN_ACTIVE_MS : SEAT_RUN_QUEUE_MS))) return null;
+  return active
+    ? ["running", "still running after " + Math.floor(age / 60000) + " minutes"]
+    : ["queued", "still queued after " + Math.floor(age / 60000) + " minutes"];
+}
+
+async function checkSeatRunHealth(env) {
+  if (!env.SEAT_HEALTH_KV) return;
+  const endpoint = "https://api.github.com/repos/" + env.GITHUB_REPOSITORY +
+    "/actions/workflows/check-seat-watches.yml/runs?branch=main&per_page=30";
+  const headers = {
+    accept: "application/vnd.github+json", authorization: "Bearer " + env.GITHUB_ACTIONS_TOKEN,
+    "user-agent": "CineplexSeatHealth", "cache-control": "no-cache",
+  };
+  const views = await Promise.all(["", "&status=queued"].map(async (filter) => {
+    const response = await fetch(endpoint + filter, { headers });
+    if (!response.ok) throw new Error("Seat workflow status unavailable: HTTP " + response.status);
+    return (await response.json()).workflow_runs;
+  }));
+  const runs = new Map(views[1].concat(views[0]).map(run => [run.id, run]));
+  const now = Date.now();
+  const candidates = Array.from(runs.values()).flatMap(run => {
+    const issue = seatRunIssue(run, now);
+    return issue ? [{
+      key: run.id + ":" + (run.run_attempt || 1) + ":" + issue[0],
+      detail: "Run #" + run.run_number + ": " + issue[1] + "\nhttps://github.com/" +
+        env.GITHUB_REPOSITORY + "/actions/runs/" + run.id,
+    }] : [];
+  });
+  const stateKey = "seat-health:v1:seen";
+  let seen = await env.SEAT_HEALTH_KV.get(stateKey, "json");
+  const migrating = seen === null;
+  if (migrating) {
+    // Migrate already-sent notices from the old ticket-job watchdog once.
+    seen = await getSeatWatcherFile(env, "state.json", "seatWatcherRunAlerts");
+  }
+  const fresh = candidates.filter(item => !seen.includes(item.key)).slice(0, 10);
+  if (fresh.length) {
+    const admins = allowedTelegramChatIds(env);
+    if (!admins.size) throw new Error("Seat-health Telegram recipient is not configured");
+    const text = "Cineplex seat workflow warning\n\n" + fresh.map(item => item.detail).join("\n\n");
+    for (const chatId of admins) await telegram(env, chatId, text);
+  }
+  if (migrating || fresh.length) {
+    await env.SEAT_HEALTH_KV.put(stateKey, JSON.stringify(seen.concat(fresh.map(item => item.key)).slice(-200)));
+  }
+  await env.SEAT_HEALTH_KV.put("seat-health:v1:last-check", JSON.stringify({
+    checkedAt: new Date(now).toISOString(), runs: runs.size, issues: candidates.length, alerts: fresh.length,
+  }));
+}
+
 async function checkSeats(env, scheduledTime) {
   const slot = Math.floor(scheduledTime / SEAT_CHECK_INTERVAL_MS);
   if (slot !== Math.floor(Date.now() / SEAT_CHECK_INTERVAL_MS)) return;
@@ -1458,6 +1525,7 @@ export default {
     }
     if (env.SEAT_SCHEDULER_ENABLED === "true") {
       jobs.push(["Seat check", checkSeats(env, event.scheduledTime)]);
+      jobs.push(["Seat workflow health", checkSeatRunHealth(env)]);
     }
     const results = await Promise.allSettled(jobs.map(([, job]) => job));
     const errors = results.flatMap((result, index) => {
