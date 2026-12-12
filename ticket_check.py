@@ -4,6 +4,7 @@ import json
 import os
 import time
 
+import seat_health
 import watcher
 
 SLOT_SECONDS = 30 * 60
@@ -39,4 +40,15 @@ def run(request, now, state_path, scan):
 
 
 if __name__ == "__main__":
-    run(os.environ.get("TICKET_CHECK_REQUEST"), time.time(), watcher.STATE_FILE, watcher.main)
+    request = os.environ.get("TICKET_CHECK_REQUEST")
+    now = time.time()
+    if request:
+        try:
+            seat_health.check(
+                watcher.ROOT, watcher.STATE_FILE, now,
+                os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_RECIPIENTS"),
+            )
+        except Exception as error:
+            # There is no reason to skip movie checks when the health alert itself fails.
+            print(f"::warning::Seat health check or Telegram send failed: {type(error).__name__}")
+    run(request, now, watcher.STATE_FILE, watcher.main)
