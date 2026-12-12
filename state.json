@@ -81,5 +81,6 @@
       "alerted": true
     }
   },
-  "lastTicketCheckSlot": 998364
+  "lastTicketCheckSlot": 998365,
+  "seatWatcherHealthAlert": "stale"
 }
