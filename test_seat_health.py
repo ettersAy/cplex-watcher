@@ -62,6 +62,33 @@ class SeatHealthTest(unittest.TestCase):
         self.check()
         self.assertEqual(self.send.call_count, 2)
 
+    def test_github_alerts_distinguish_old_queued_and_recent_failures(self):
+        def run(identifier, status, conclusion=None, created="2026-12-10T00:00:00+00:00"):
+            return {"id": identifier, "run_number": identifier, "status": status, "conclusion": conclusion,
+                    "created_at": created, "updated_at": "2026-12-12T06:55:00+00:00"}
+
+        runs = [run(123, "queued"), run(234, "completed", "startup_failure"),
+                run(345, "queued", created="2026-12-12T06:55:00+00:00"),
+                run(456, "completed", "success"), run(567, "completed", "cancelled")]
+        check = lambda: seat_health.check_github_runs(
+            self.state, self.now, "test", "owner", lambda: runs, self.send
+        )
+        self.send.side_effect = ValueError
+        with self.assertRaises(ValueError):
+            check()
+        self.assertNotIn(seat_health.SEEN_RUN_ALERTS, json.loads(self.state.read_text()))
+        self.send.side_effect = None
+        check()
+        text = self.send.call_args.args[2]
+        self.assertIn("Run #123: stuck in the queue", text)
+        self.assertIn("Run #234: failed (startup failure)", text)
+        self.assertIn("/actions/runs/234", text)
+        self.assertNotIn("Run #345", text)
+        self.assertNotIn("Run #456", text)
+        self.assertNotIn("Run #567", text)
+        check()
+        self.assertEqual(self.send.call_count, 2)
+
     def test_idle_is_silent(self):
         self.config.write_text('{"watches":{}}')
         self.check()
