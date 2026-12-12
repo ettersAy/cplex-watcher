@@ -15,3 +15,7 @@ TICKET_SCHEDULER_ENABLED = "true"
 
 # Enable after the matching seat workflow is on main.
 SEAT_SCHEDULER_ENABLED = "true"
+
+[[kv_namespaces]]
+binding = "SEAT_HEALTH_KV"
+id = "2f98f1bb544e4cdab29407f55a7a4708"
