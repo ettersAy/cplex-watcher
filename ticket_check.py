@@ -51,11 +51,4 @@ if __name__ == "__main__":
         except Exception as error:
             # There is no reason to skip movie checks when the health alert itself fails.
             print(f"::warning::Seat health check or Telegram send failed: {type(error).__name__}")
-        try:
-            seat_health.check_github_runs(
-                watcher.STATE_FILE, now, os.getenv("TELEGRAM_BOT_TOKEN"),
-                os.getenv("TELEGRAM_RECIPIENTS"),
-            )
-        except Exception as error:
-            print(f"::warning::Seat workflow check or Telegram send failed: {type(error).__name__}")
     run(request, now, watcher.STATE_FILE, watcher.main)
