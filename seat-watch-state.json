@@ -380,7 +380,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:37.966336+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:31.438743+00:00",
           "lastCheckStatus": "success"
         },
         "405741": {
@@ -761,7 +761,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:38.226716+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:31.627398+00:00",
           "lastCheckStatus": "success"
         },
         "405743": {
@@ -1142,7 +1142,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:38.524869+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:31.821800+00:00",
           "lastCheckStatus": "success"
         },
         "405745": {
@@ -1523,7 +1523,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:38.802030+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:31.981485+00:00",
           "lastCheckStatus": "success"
         },
         "405750": {
@@ -1904,7 +1904,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:39.053451+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:32.125658+00:00",
           "lastCheckStatus": "success"
         },
         "405751": {
@@ -2285,7 +2285,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:39.555702+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:32.402465+00:00",
           "lastCheckStatus": "success"
         },
         "405752": {
@@ -2666,7 +2666,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:39.834817+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:32.562812+00:00",
           "lastCheckStatus": "success"
         },
         "405753": {
@@ -3047,7 +3047,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:40.096924+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:32.732122+00:00",
           "lastCheckStatus": "success"
         },
         "405754": {
@@ -3428,7 +3428,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:40.358796+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:32.901343+00:00",
           "lastCheckStatus": "success"
         },
         "405755": {
@@ -3809,7 +3809,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:41.054629+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:33.039660+00:00",
           "lastCheckStatus": "success"
         },
         "405760": {
@@ -4190,7 +4190,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:41.507166+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:33.294609+00:00",
           "lastCheckStatus": "success"
         },
         "405761": {
@@ -4571,7 +4571,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:41.805310+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:33.455184+00:00",
           "lastCheckStatus": "success"
         },
         "405765": {
@@ -4952,7 +4952,7 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-12T12:15:42.143717+00:00",
+          "lastCheckedAt": "2026-12-12T12:20:33.731258+00:00",
           "lastCheckStatus": "success"
         },
         "405812": {
@@ -5588,7 +5588,7 @@
           "lastCheckStatus": "success"
         }
       },
-      "lastCheckedAt": "2026-12-12T12:15:42.144068+00:00",
+      "lastCheckedAt": "2026-12-12T12:20:33.731756+00:00",
       "lastCheckStatus": "success"
     }
   }
