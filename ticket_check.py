@@ -3,8 +3,10 @@
 import json
 import os
 import time
+from datetime import datetime
 
 import seat_health
+import showtime_alerts
 import watcher
 
 SLOT_SECONDS = 30 * 60
@@ -51,4 +53,13 @@ if __name__ == "__main__":
         except Exception as error:
             # There is no reason to skip movie checks when the health alert itself fails.
             print(f"::warning::Seat health check or Telegram send failed: {type(error).__name__}")
+        try:
+            showtime_alerts.check(
+                watcher.ROOT, watcher.STATE_FILE,
+                os.getenv("TELEGRAM_BOT_TOKEN"), os.getenv("TELEGRAM_RECIPIENTS"),
+                datetime.fromtimestamp(now, showtime_alerts.MONTREAL), int(now) // SLOT_SECONDS,
+            )
+        except Exception as error:
+            # Discovery must not interfere with existing first-sale watches.
+            print(f"::warning::Dune new-date check failed: {type(error).__name__}")
     run(request, now, watcher.STATE_FILE, watcher.main)
