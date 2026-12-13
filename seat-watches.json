@@ -917,7 +917,7 @@
           "auditorium": "Salle 13 - IMAX"
         },
         "405840": {
-          "enabled": true,
+          "enabled": false,
           "showDate": "2027-01-10T00:00:00",
           "startsAt": "2027-01-10T22:00:00",
           "displayTime": "Jan 10, 10:00 PM",
