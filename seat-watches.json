@@ -461,7 +461,7 @@
           "auditorium": "Salle 13 - IMAX"
         },
         "405784": {
-          "enabled": true,
+          "enabled": false,
           "showDate": "2026-12-27T00:00:00",
           "startsAt": "2026-12-27T22:45:00",
           "displayTime": "Dec 27, 10:45 PM",
