@@ -40,7 +40,7 @@
       },
       "showtimes": {
         "405740": {
-          "enabled": true,
+          "enabled": false,
           "showDate": "2026-12-14T00:00:00",
           "startsAt": "2026-12-14T18:00:00",
           "displayTime": "Dec 14, 6:00 PM",
@@ -59,7 +59,8 @@
           "auditorium": "Salle 13 - IMAX",
           "subscribers": [
             "e515dd77ff1d704816c0fa65c0d5ac48d22573c6ae4a099925aef05407d84b4a"
-          ]
+          ],
+          "completed": true
         },
         "405741": {
           "enabled": true,
