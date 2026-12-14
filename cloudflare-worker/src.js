@@ -1090,8 +1090,8 @@ async function handleSeatList(env, chatId, viewerKey, isOwner = true) {
       .sort((left, right) => String(left.name).localeCompare(String(right.name)));
     console.log(JSON.stringify({ event: "seat_watch_list_requested", activeCount: enabledWatches.length }));
     if (!enabledWatches.length) {
-      await telegram(env, chatId, isOwner ? "🎟 <b>Seat watches</b>\n\nNo enabled seat watches. Add one from the web interface."
-        : "No active seat watches. Use /watchseat with a Cineplex ticket link to follow a showtime.", { parse_mode: "HTML" });
+      await telegram(env, chatId, isOwner ? "🎟 <b>Seat watches</b>\n\nNo enabled seat watches. Use /watchseat Movie Title YYYY-MM-DD."
+        : "No active seat watches. Use /watchseat Movie Title YYYY-MM-DD or a Cineplex ticket link.", { parse_mode: "HTML" });
       return;
     }
     const blocks = enabledWatches.map((watch) => seatWatchSummaryHtml(watch, stateResult.states?.[watch.id]));
@@ -1099,6 +1099,7 @@ async function handleSeatList(env, chatId, viewerKey, isOwner = true) {
       isOwner ? "🎟 <b>Seat watches</b>" : "🎟 <b>Your seat watches</b>",
       ...(stateResult.error ? ["⚠️ Latest seat-scan details are temporarily unavailable. The watch list is still shown."] : []),
       blocks.join("\n\n"),
+      ...(env.WATCH_ROOM ? ["Use /unwatchseat to stop following some or all shows."] : []),
       ...(isOwner ? ["—\n🌐 <a href=\"https://ettersay.github.io/cplex-watcher/\">Web interface</a>\n➕ <code>/watchshowtime WatchName ShowtimeId</code>"] : []),
     ].join("\n\n"), { parse_mode: "HTML" });
   } catch (error) {
@@ -1396,12 +1397,85 @@ async function listContext(env, chatId, recipients) {
   return { ownerKeys, viewerKey: await notificationRecipientKey(env, chatId), recipients };
 }
 
+function watchRoom(env, data) {
+  const stub = env.WATCH_ROOM.get(env.WATCH_ROOM.idFromName("montreal"));
+  return stub.fetch("https://private.local/action",{method:"POST",body:JSON.stringify(data)});
+}
+
+async function privateObservation(request, env) {
+  const mac = request.headers.get("X-Watch-Signature") || "";
+  if (!/^[a-f0-9]{64}$/.test(mac) || !env.WATCH_ROOM) return new Response("Forbidden",{status:403});
+  const raw = await request.text();
+  const ok = await crypto.subtle.verify("HMAC",await signatureKey(env.TELEGRAM_PREFERENCES_KEY),
+    Uint8Array.from(mac.match(/../g),s=>parseInt(s,16)),new TextEncoder().encode("watcher-scan-v1\n"+raw));
+  if (!ok) return new Response("Forbidden",{status:403});
+  const body = JSON.parse(raw);
+  if (!Number.isSafeInteger(body.timestamp) || Math.abs(Date.now()-body.timestamp*1000)>90000 ||
+      !/^[a-f0-9]{20}$/.test(body.job)) return new Response("Expired",{status:403});
+  if (body.operation === "finish" && body.result?.results) {
+    const preferences = await getSeatWatcherFile(env,"notification-preferences.json","recipients");
+    body.paused = Object.entries(preferences).filter(([,p])=>p.stoppedAll).map(([key])=>key);
+  }
+  return watchRoom(env,{type:"runner",body});
+}
+
+async function routePersonal(env, update) {
+  const query = update.callback_query, msg = query?.message || update.message;
+  const sender = query?.from || msg?.from;
+  const chat = String(msg?.chat?.id);
+  if (msg?.chat?.type !== "private" || sender?.is_bot !== false || String(sender.id)!==chat || !/^\d+$/.test(chat)) return;
+  if (query && (msg.from?.is_bot !== true || String(msg.from.id)!==env.TELEGRAM_BOT_TOKEN.split(":")[0])) return;
+  const text = query ? "" : msg.text?.trim() || "";
+  if (!query && !text.startsWith("/")) return;
+  if (!query && !/^\/(?:watchseats?|unwatchseats?|stopseats|start|status|help|privacy|requests|members|cancel|leave|listseats|watch|stop|stopwatch|list|state)(?:@cplxwatcher_bot)?(?:\s|$)/i.test(text)) return;
+  const owners=allowedTelegramChatIds(env), owner=owners.has(chat);
+  const key=await notificationRecipientKey(env,chat);
+  const prefs=owner || query ? null : await getSeatWatcherFile(env,"notification-preferences.json","recipients");
+  const legacy=owner || !!prefs && Object.hasOwn(prefs,key);
+  const cmd=text.replace(/@cplxwatcher_bot(?=\s|$)/i,"");
+  const list=/^\/listseats$/i.test(cmd);
+  const stop=/^\/(?:unwatchseats?|stopseats)(\s|$)/i.test(cmd);
+  const dated=/^\/watch\s+.+\s+(?:\d{4}-\d{2}-\d{2}|today|tomorrow)$/i.test(cmd);
+  const picker=/^\/watchseats?(?:\s|$)/i.test(cmd) && !/^\/watchseat\s+https?:\/\//i.test(cmd);
+  if (!query && legacy && !list && !stop && !dated && !picker &&
+      !/^\/(?:start|status|help|privacy|requests|members)$/i.test(cmd)) return;
+  if (query) {
+    const ack=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/answerCallbackQuery",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({callback_query_id:query.id})
+    });
+    if (!ack.ok) console.warn("Callback acknowledgement failed",ack.status);
+  }
+  const existing=[];
+  if (legacy && (picker || dated || list || stop)) {
+    for (const watch of Object.values(await getSeatWatches(env))) {
+      if (!watch.enabled) continue;
+      for (const [sid,show] of Object.entries(watch.showtimes)) {
+        if (!show.enabled || show.completed || !(owner && show.notifyDefaults!==false || show.subscribers?.includes(key))) continue;
+        existing.push({legacy:true,theatreId:String(watch.theatreId),theatre:watch.theatreName,showtimeId:sid,
+          startsAt:show.startsAt||"",name:watch.name,format:show.format||watch.experienceTypes?.join(" ")||""});
+      }
+    }
+  }
+  const name=[sender.first_name,sender.last_name,sender.username && "@"+sender.username].filter(Boolean).join(" ")
+    .replace(/[\p{Cc}\p{Cf}]/gu," ").slice(0,100);
+  const response=await watchRoom(env,{type:"telegram",updateId:update.update_id,chat,owner,legacy,key,existing,
+    admin:[...owners][0],name,mid:msg.message_id,text:cmd,callback:query?.data});
+  if (!response.ok) return response;
+  if (list && legacy && (await response.json()).legacyList) return;
+  return new Response("ok");
+}
+
 async function handleUpdate(request, env) {
   if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) {
     return new Response("Forbidden", { status: 403 });
   }
 
   const update = await request.json();
+  if (env.WATCH_ROOM) {
+    if (!env.TELEGRAM_WEBHOOK_SECRET) return new Response("Forbidden", {status:403});
+    const result = await routePersonal(env, update);
+    if (result) return result;
+  }
   const message = update.message;
   if (!message?.text) return new Response("ok");
 
@@ -1470,7 +1544,7 @@ async function handleUpdate(request, env) {
 
   const watchShowtimeCommand = text.match(/^\/watchshowtime(?:@\w+)?\s+(.+)$/i);
   const stopShowtimeCommand = text.match(/^\/stopshowtime(?:@\w+)?\s+(.+)$/i);
-  const stopSeatsCommand = text.match(/^\/stopseats(?:@\w+)?\s+(.+)$/i);
+  const stopSeatsCommand = !env.WATCH_ROOM && text.match(/^\/stopseats(?:@\w+)?\s+(.+)$/i);
   const refreshSeatsCommand = text.match(/^\/refreshseats(?:@\w+)?\s+(.+)$/i);
   if (watchShowtimeCommand) {
     await handleWatchShowtime(env, chatId, watchShowtimeCommand[1]);
@@ -1481,7 +1555,7 @@ async function handleUpdate(request, env) {
   } else if (refreshSeatsCommand) {
     await handleRefreshSeats(env, chatId, refreshSeatsCommand[1].trim());
   } else {
-    await telegram(env, chatId, "Use /watch Movie Name\nUse /stopwatch Movie Name\nUse /watchseat CineplexPreviewUrl\nUse /watchshowtime Watch Name ShowtimeId\nUse /stopshowtime Watch Name ShowtimeId\nUse /stopseats Watch Name\nUse /refreshseats Watch Name\nUse /listseats and /seatinfo Watch Name for seat watches\nExample: /watchseat https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405765\n\nUse /list to see your watched movies and /state for alert and reminder settings.");
+    await telegram(env, chatId, "Use /watch Movie Name\nUse /stopwatch Movie Name\nUse /watchseat Movie Title YYYY-MM-DD\nUse /watchshowtime Watch Name ShowtimeId\nUse /stopshowtime Watch Name ShowtimeId\nUse /unwatchseat to choose shows to stop\nUse /refreshseats Watch Name\nUse /listseats and /seatinfo Watch Name for seat watches\nExample: /watchseat https://www.cineplex.com/ticketing/preview?theatreId=9406&showtimeId=405765\n\nUse /list to see your watched movies and /state for alert and reminder settings.");
   }
 
   return new Response("ok");
@@ -1511,6 +1585,7 @@ export default {
       if (request.method === "PATCH") return handleSeatWatchMutation(request, env, "edit", watchId);
       if (request.method === "DELETE") return handleSeatWatchMutation(request, env, "delete", watchId);
     }
+    if (request.method === "POST" && url.pathname === "/private-scan") return privateObservation(request,env);
     if (request.method === "POST" && url.pathname === "/telegram") return handleUpdate(request, env);
     return Response.json({ status: "ok", service: "Cineplex ticket watcher" });
   },
@@ -1520,6 +1595,9 @@ export default {
       return;
     }
     const jobs = [["Weekly reminder", checkWeeklyReminder(env, event.scheduledTime)]];
+    if (env.WATCH_ROOM) jobs.push(["Private watches",watchRoom(env,{type:"scan"}).then(r=>{
+      if (!r.ok) throw Error("Private watch scheduler unavailable");
+    })]);
     if (env.TICKET_SCHEDULER_ENABLED === "true") {
       jobs.push(["Ticket check", checkTickets(env, event.scheduledTime)]);
     }

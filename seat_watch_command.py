@@ -147,8 +147,10 @@ def watch_movie_metadata(detail):
 
 def command_result_html(result):
     """Render the action result as one compact, safe Telegram HTML message."""
-    watch = result["watch"]
     operation = result["operation"]
+    if operation == "unfollow_batch":
+        return f"Stopped following {result['changed']} of {result['total']} earlier screenings. Check /listseats."
+    watch = result["watch"]
     watch_name = re.sub(r"[&<>\"']", lambda match: {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[match.group()], watch["name"])
     theatre_name = re.sub(r"[&<>\"']", lambda match: {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[match.group()], watch["theatreName"])
     theatre_id = re.sub(r"[&<>\"']", lambda match: {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[match.group()], str(watch["theatreId"]))
@@ -278,6 +280,36 @@ def follow_preview(watches, theatre_id, showtime_id, key, owner, *, fetch_detail
     return watch, True
 
 
+def unfollow_batch(watches, payload, recipient, available):
+    """Remove only the caller's follows. Keep the shared watch and other subscribers."""
+    owners, _, recipients = configured_recipients()
+    if recipient not in recipients:
+        raise ValueError("Unknown seat recipient")
+    owner = recipients[recipient] in telegram_chat_ids(owners)
+    targets = {(item["theatreId"], item["showtimeId"]) for item in payload["items"]}
+    changed = 0
+    for watch in watches.values():
+        if not watch.get("enabled"):
+            continue
+        for sid, show in watch["showtimes"].items():
+            if not show.get("enabled") or (str(watch["theatreId"]), sid) not in targets:
+                continue
+            subscribed = recipient in show.get("subscribers", [])
+            default = owner and show.get("notifyDefaults", True)
+            if default:
+                show["notifyDefaults"] = False
+            if subscribed:
+                show["subscribers"].remove(recipient)
+                if not show["subscribers"]:
+                    del show["subscribers"]
+            if subscribed or default:
+                changed += 1
+                if not show.get("notifyDefaults", True) and not show.get("subscribers"):
+                    show["enabled"] = False
+                    _remove_showtime_entries(available, watch["name"], str(watch["theatreId"]), sid)
+    return {"operation": "unfollow_batch", "changed": changed, "total": len(targets)}
+
+
 def run(root, operation, payload_value, watch_id, recipient=""):
     config_path = root / "seat-watches.json"
     state_path = root / "seat-watch-state.json"
@@ -286,6 +318,11 @@ def run(root, operation, payload_value, watch_id, recipient=""):
     state = _read_json(state_path, {"watches": {}})
     available = _read_json(available_path, {})
     watches = config.setdefault("watches", {})
+    if operation == "unfollow_batch":
+        result = unfollow_batch(watches, read_payload(payload_value), recipient, available)
+        _write_json(config_path, config)
+        _write_json(available_path, available)
+        return result
     follow_result = {}
     if operation in {"watch_preview", "follow_preview"}:
         payload = read_payload(payload_value)
@@ -391,7 +428,7 @@ def run(root, operation, payload_value, watch_id, recipient=""):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("create", "edit", "stop", "delete", "add_showtime", "stop_showtime", "refresh", "watch_preview", "follow_preview"))
+    parser.add_argument("operation", choices=("create", "edit", "stop", "delete", "add_showtime", "stop_showtime", "refresh", "watch_preview", "follow_preview", "unfollow_batch"))
     parser.add_argument("--payload", default="{}")
     parser.add_argument("--watch-id", default="")
     parser.add_argument("--recipient", default="")

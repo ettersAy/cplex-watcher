@@ -1,5 +1,5 @@
 name = "cplex-watcher"
-main = "src.js"
+main = "entry.js"
 compatibility_date = "2026-09-13"
 
 [triggers]
@@ -19,3 +19,11 @@ SEAT_SCHEDULER_ENABLED = "true"
 [[kv_namespaces]]
 binding = "SEAT_HEALTH_KV"
 id = "2f98f1bb544e4cdab29407f55a7a4708"
+
+[[durable_objects.bindings]]
+name = "WATCH_ROOM"
+class_name = "WatchRoom"
+
+[[migrations]]
+tag = "personal-watches-v1"
+new_sqlite_classes = ["WatchRoom"]

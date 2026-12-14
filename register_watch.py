@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-from watcher import get_movie, movie_slug
+from watcher import city_key, get_movie, movie_info, movie_slug
 from ticket_membership import effective_ticket_recipients, follows
 from notification_preferences import configured_recipients, telegram_chat_ids
 
@@ -19,10 +19,10 @@ USER_AGENT = "CineplexTicketWatcher/2.0 (personal ticket availability monitor)"
 
 
 def normalise(value):
-    return re.sub(r"[^a-z0-9]", "", value.lower())
+    return re.sub(r"[^a-z0-9]", "", city_key(value))
 
 
-def find_movie(title):
+def find_movie(title, *, catalogue_only=False):
     query = normalise(title)
     if not query:
         return {"status": "error", "error": "Please provide a movie name. Example: /watch Runner"}
@@ -32,17 +32,25 @@ def find_movie(title):
         sitemap = response.read().decode("utf-8")
 
     urls = re.findall(r"<loc>(.*?)</loc>", sitemap)
-    candidates = [url for url in urls if "/movie/" in url and query in normalise(url.rsplit("/", 1)[-1])][:12]
+    candidates = [url for url in urls if "/movie/" in url and query in normalise(movie_slug(url))]
+    if catalogue_only:
+        exact = [url for url in candidates if normalise(movie_slug(url)) == query]
+        if exact:
+            candidates = exact
+        elif len(candidates) > 12:
+            return {"status": "error", "error": "Several films match. Please use the full movie title."}
     if not candidates:
         return {"status": "error", "error": f"I could not find a Cineplex movie matching “{title}”."}
 
     details = []
-    for url in candidates:
+    for url in candidates[:12]:
         try:
-            details.append(get_movie(url))
+            details.append(movie_info(url) if catalogue_only else get_movie(url))
         except (HTTPError, URLError, ValueError, json.JSONDecodeError) as error:
-            print(f"WARNING: Could not read {url}: {error}", file=sys.stderr)
+            print("WARNING: Cineplex catalogue lookup failed:", type(error).__name__, file=sys.stderr)
 
+    if not details:
+        return {"status": "error", "error": "Cineplex listed a match, but I couldn't verify its ticket status. Please retry."}
     exact = next((movie for movie in details if normalise(movie["name"]) == query), None)
     if exact:
         return {"status": "already_on_sale" if exact["hasShowtimes"] else "watching", "movie": exact}

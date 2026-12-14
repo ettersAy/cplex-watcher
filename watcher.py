@@ -37,7 +37,7 @@ def city_key(value):
     return unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode().strip().casefold()
 
 
-def find_bookable_session(showtimes, film_id, theatre_id):
+def film_sessions(showtimes, film_id, theatre_id):
     for block in showtimes:
         if str(block["theatreId"]) != str(theatre_id):
             continue
@@ -47,11 +47,15 @@ def find_bookable_session(showtimes, film_id, theatre_id):
                     continue
                 for experience in film["experiences"]:
                     for session in experience["sessions"]:
-                        if (session["isShowtimeEnabledOnline"] is True
-                                and session["vistaSessionId"]
-                                and session["isSoldOut"] is False
-                                and session["isInThePast"] is False):
-                            return session
+                        yield experience, session
+
+
+def find_bookable_session(showtimes, film_id, theatre_id):
+    for _, session in film_sessions(showtimes, film_id, theatre_id):
+        if (session["isShowtimeEnabledOnline"] is True
+                and session["vistaSessionId"] and session["isSoldOut"] is False
+                and session["isInThePast"] is False):
+            return session
     return None
 
 
@@ -108,7 +112,7 @@ def find_movie_details(value):
     return None
 
 
-def get_movie(url):
+def movie_info(url):
     request = Request(url, headers={"User-Agent": USER_AGENT})
     with urlopen(request, timeout=30) as response:
         page = response.read().decode("utf-8")
@@ -129,15 +133,22 @@ def get_movie(url):
     if not details:
         raise ValueError("Cineplex page did not contain movie ticket status")
 
-    national_sales = bool(details["hasShowtimes"])
+    return {"name": details.get("title") or details.get("movieTitle") or movie_slug(url),
+            "releaseDate": details.get("releaseDate"), "filmId": details.get("id"),
+            "hasShowtimes": bool(details["hasShowtimes"]), "url": url}
+
+
+def get_movie(url):
+    details = movie_info(url)
+    national_sales = details["hasShowtimes"]
     showtime = None
     # Before national sales start there is no need to request theatres and dates.
     if national_sales:
-        if not details.get("id"):
+        if not details["filmId"]:
             raise ValueError("Cineplex movie details did not contain a film ID for the Montréal check")
-        showtime = find_city_showtime(details["id"], MONTREAL_CITY)
+        showtime = find_city_showtime(details["filmId"], MONTREAL_CITY)
     return {
-        "name": details.get("title") or details.get("movieTitle") or url.rsplit("/", 1)[-1],
+        "name": details["name"],
         "releaseDate": details.get("releaseDate"),
         "city": MONTREAL_CITY,
         "nationalHasShowtimes": national_sales,

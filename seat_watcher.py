@@ -8,6 +8,8 @@ so the data contract can be tested without calling Cineplex or Telegram.
 from __future__ import annotations
 
 import html
+import gzip
+import zlib
 import json
 import os
 import re
@@ -175,7 +177,13 @@ def request_json(url: str, headers: dict[str, str] | None = None, *, response_ty
     with urlopen(request, timeout=30) as response:
         if response.status == 204 and response_type is list:
             return []
-        value = json.loads(response.read().decode("utf-8"))
+        body = response.read()
+        if response.headers.get("Content-Encoding", "").lower() == "gzip":
+            try:
+                body = gzip.decompress(body)
+            except (OSError, EOFError, zlib.error) as error:
+                raise ValueError("Invalid compressed Cineplex JSON") from error
+        value = json.loads(body.decode("utf-8"))
     if not isinstance(value, response_type):
         expected = "object" if response_type is dict else "array"
         raise ValueError(f"Cineplex response must be a JSON {expected}")
