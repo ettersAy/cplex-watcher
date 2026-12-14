@@ -94,5 +94,21 @@
     "seatId": "1_8_12",
     "seatLabel": "E7",
     "availableSince": "2026-12-13T21:15:59.607218+00:00"
+  },
+  "Dune: Part 3|9406|405755|1_6_11": {
+    "watchName": "Dune: Part 3",
+    "theatreId": "9406",
+    "showtimeId": "405755",
+    "seatId": "1_6_11",
+    "seatLabel": "F11",
+    "availableSince": "2026-12-14T18:05:34.798324+00:00"
+  },
+  "Dune: Part 3|9406|405755|1_6_12": {
+    "watchName": "Dune: Part 3",
+    "theatreId": "9406",
+    "showtimeId": "405755",
+    "seatId": "1_6_12",
+    "seatLabel": "F12",
+    "availableSince": "2026-12-14T18:05:34.798324+00:00"
   }
 }
