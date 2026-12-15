@@ -63,7 +63,7 @@
           "completed": true
         },
         "405741": {
-          "enabled": true,
+          "enabled": false,
           "showDate": "2026-12-15T00:00:00",
           "startsAt": "2026-12-15T18:00:00",
           "displayTime": "Dec 15, 6:00 PM",
@@ -79,7 +79,8 @@
           "isShowtimeEnabledOnline": true,
           "seatsRemaining": 1,
           "isSoldOut": false,
-          "auditorium": "Salle 13 - IMAX"
+          "auditorium": "Salle 13 - IMAX",
+          "completed": true
         },
         "405743": {
           "enabled": true,
