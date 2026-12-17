@@ -1142,8 +1142,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:27.417828+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:30.179742+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405745": {
           "selectedSeats": {
@@ -1904,8 +1905,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:27.595143+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:31.094096+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405751": {
           "selectedSeats": {
@@ -2285,8 +2287,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:27.770490+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:31.897779+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405752": {
           "selectedSeats": {
@@ -2666,8 +2669,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:27.959509+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:32.844988+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405753": {
           "selectedSeats": {
@@ -3047,8 +3051,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:28.141403+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:33.666363+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405754": {
           "selectedSeats": {
@@ -3428,8 +3433,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:28.516430+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:34.490042+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405755": {
           "selectedSeats": {
@@ -3809,8 +3815,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:29.550400+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:35.312697+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405760": {
           "selectedSeats": {
@@ -4190,8 +4197,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:29.776813+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:36.088689+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405761": {
           "selectedSeats": {
@@ -4571,8 +4579,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:29.955829+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:36.883038+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405765": {
           "selectedSeats": {
@@ -4952,8 +4961,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:30.125949+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:37.703925+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405812": {
           "selectedSeats": {
@@ -5584,8 +5594,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:33.283491+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:49.875603+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405749": {
           "selectedSeats": {
@@ -7108,8 +7119,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:30.372578+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:38.475133+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405779": {
           "selectedSeats": {
@@ -7489,8 +7501,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:30.550150+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:39.285937+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405780": {
           "selectedSeats": {
@@ -7870,8 +7883,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:30.778107+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:40.078367+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405781": {
           "selectedSeats": {
@@ -8251,8 +8265,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:30.991461+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:40.962127+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405782": {
           "selectedSeats": {
@@ -8632,8 +8647,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:31.200810+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:41.795825+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405783": {
           "selectedSeats": {
@@ -9013,8 +9029,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:31.442593+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:42.584435+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405784": {
           "selectedSeats": {
@@ -9775,8 +9792,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:31.647185+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:43.388363+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405791": {
           "selectedSeats": {
@@ -10156,8 +10174,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:31.882897+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:44.181985+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405795": {
           "selectedSeats": {
@@ -10537,8 +10556,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:32.068199+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:44.976104+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405805": {
           "selectedSeats": {
@@ -10918,8 +10938,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:32.257220+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:45.778063+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405806": {
           "selectedSeats": {
@@ -11299,8 +11320,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:32.487820+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:46.561165+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405807": {
           "selectedSeats": {
@@ -11680,8 +11702,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:32.670849+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:47.450896+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405808": {
           "selectedSeats": {
@@ -12442,8 +12465,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:32.965219+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:48.257687+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405810": {
           "selectedSeats": {
@@ -12823,8 +12847,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:33.055706+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:49.059957+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405815": {
           "selectedSeats": {
@@ -13204,8 +13229,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:33.510385+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:50.686485+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405818": {
           "selectedSeats": {
@@ -13585,8 +13611,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:33.735753+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:51.545770+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405823": {
           "selectedSeats": {
@@ -13966,8 +13993,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:33.935577+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:52.388573+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405826": {
           "selectedSeats": {
@@ -14347,8 +14375,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:34.101658+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:53.178544+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405831": {
           "selectedSeats": {
@@ -14728,8 +14757,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:34.266039+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:53.986042+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405833": {
           "selectedSeats": {
@@ -15109,8 +15139,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:34.423529+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:54.783346+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405834": {
           "selectedSeats": {
@@ -15490,8 +15521,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:34.658790+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:55.579802+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405835": {
           "selectedSeats": {
@@ -15871,8 +15903,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:36.730322+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:56.418977+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405836": {
           "selectedSeats": {
@@ -16252,8 +16285,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:36.991934+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:57.268605+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405837": {
           "selectedSeats": {
@@ -16633,8 +16667,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:37.195993+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:58.132343+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405838": {
           "selectedSeats": {
@@ -17014,8 +17049,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:37.472130+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:58.928383+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405839": {
           "selectedSeats": {
@@ -17395,8 +17431,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:37.644825+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:50:59.709225+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405840": {
           "selectedSeats": {
@@ -18157,8 +18194,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:37.810782+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:00.571737+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405847": {
           "selectedSeats": {
@@ -18538,8 +18576,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:38.087023+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:01.345237+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405851": {
           "selectedSeats": {
@@ -18919,8 +18958,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:38.399829+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:02.142102+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "405855": {
           "selectedSeats": {
@@ -19300,8 +19340,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:38.613363+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:02.930936+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "411878": {
           "selectedSeats": {
@@ -19681,8 +19722,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:38.869821+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:03.723652+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "411879": {
           "selectedSeats": {
@@ -20062,8 +20104,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:38.951483+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:04.493757+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "411881": {
           "selectedSeats": {
@@ -20443,8 +20486,9 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:39.235303+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:05.276127+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         },
         "411882": {
           "selectedSeats": {
@@ -20824,12 +20868,13 @@
               "status": "Occupied"
             }
           },
-          "lastCheckedAt": "2026-12-17T11:45:39.435450+00:00",
-          "lastCheckStatus": "success"
+          "lastCheckedAt": "2026-12-17T11:51:06.059171+00:00",
+          "lastCheckStatus": "failed",
+          "lastError": "HTTP Error 403: Forbidden"
         }
       },
-      "lastCheckedAt": "2026-12-17T11:45:39.436097+00:00",
-      "lastCheckStatus": "success"
+      "lastCheckedAt": "2026-12-17T11:51:06.691443+00:00",
+      "lastCheckStatus": "failed"
     }
   }
 }
