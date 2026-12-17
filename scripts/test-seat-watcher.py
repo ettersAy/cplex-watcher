@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Repeatable no-network checks for seat_watcher.py."""
 
+import io
 import sys
 import json
 import tempfile
 import subprocess
 from pathlib import Path
+from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from seat_watcher import apply_available_seats, availability_url, grouped_alert_html, layout_url, parse_rule, scan_all, select_seats
+from seat_watcher import _fetch_with_retry, apply_available_seats, availability_url, grouped_alert_html, layout_url, parse_rule, scan_all, select_seats
 from seat_watch_command import command_result_html, register_preview_watch, run, showtime_display_metadata, validate_showtimes, validate_watch
 
 
@@ -254,6 +256,50 @@ def main():
         assert sorted(migrated) == ["61104"] and sorted(migrated["61104"]["showtimes"]) == ["405740", "405810"]
         assert sorted(json.loads((root / "seat-watch-state.json").read_text())["watches"]["61104"]["showtimes"]) == ["405740", "405810"]
         assert all(key.startswith("Dune: Part 3|9406|") for key in json.loads((root / "available-seat-list.json").read_text()))
+    # HTTP 403 from Cineplex is transient: retried with longer backoff.
+    attempts = []
+    sleeps = []
+
+    def flaky_403(url):
+        attempts.append(url)
+        if len(attempts) < 3:
+            raise HTTPError(url, 403, "Forbidden", {}, io.BytesIO())
+        return {"ok": True}
+
+    assert _fetch_with_retry(flaky_403, "https://example.test", sleep=sleeps.append) == {"ok": True}
+    assert len(attempts) == 3 and sleeps == [2, 5], (attempts, sleeps)
+
+    # A scan where Cineplex 403s everything: circuit breaker stops calling
+    # after 3 consecutive failed showtimes, and exactly one aggregated
+    # failure notification is sent instead of one per showtime.
+    with tempfile.TemporaryDirectory() as temporary_directory:
+        root = Path(temporary_directory)
+        showtime_ids = [str(405800 + index) for index in range(6)]
+        config = {"watches": {"dune": {
+            "id": "dune", "name": "Dune", "enabled": True, "theatreId": "9406", "theatreName": "Test",
+            "rule": rule,
+            "showtimes": {showtime_id: {"enabled": True, "displayTime": "Dec 14, 6:00 PM"} for showtime_id in showtime_ids},
+        }}}
+        (root / "seat-watches.json").write_text(json.dumps(config))
+        fetch_calls = []
+
+        def always_403(url):
+            fetch_calls.append(url)
+            raise HTTPError(url, 403, "Forbidden", {}, io.BytesIO())
+
+        alerts = []
+        result = scan_all(root, fetch_json=always_403, notify=alerts.append, sleep=lambda _: None)
+        assert result["showtimes"] == 6 and result["failures"] == 6, result
+        # 3 showtimes attempted (3 retries each); the rest skipped, no calls.
+        assert len(fetch_calls) == 9, fetch_calls
+        assert len(alerts) == 1, alerts
+        assert "Seat scan failed" in alerts[0] and "6 showtimes" in alerts[0], alerts[0]
+        assert "retry automatically in about 5 min" in alerts[0]
+        saved_state = json.loads((root / "seat-watch-state.json").read_text())["watches"]["dune"]
+        assert saved_state["lastCheckStatus"] == "failed"
+        assert all(item["lastCheckStatus"] == "failed" and item["lastError"] for item in saved_state["showtimes"].values())
+        assert "circuit breaker" in (root / "seat-watch.log").read_text()
+
     print("seat watcher core checks passed")
 
 

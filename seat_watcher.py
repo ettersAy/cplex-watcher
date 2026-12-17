@@ -305,19 +305,44 @@ def _validate_availability(value: dict) -> dict[str, str]:
 
 
 def _fetch_with_retry(fetch_json, url: str, *, sleep=time.sleep, attempts: int = 3) -> dict:
-    """Retry only transient network and HTTP service failures."""
+    """Retry only transient network and HTTP service failures.
+
+    Cineplex intermittently answers 403 (anti-bot/rate limiting, seen from
+    GitHub runner IPs) and 429; both clear on their own, so back off longer
+    for them instead of hammering the API.
+    """
     for attempt in range(1, attempts + 1):
         try:
             return fetch_json(url)
         except HTTPError as error:
-            transient = error.code == 429 or error.code >= 500
+            transient = error.code in (403, 429) or error.code >= 500
             if not transient or attempt == attempts:
                 raise
+            sleep(2 if attempt == 1 else 5) if error.code in (403, 429) else sleep(0.25 * attempt)
+            continue
         except URLError:
             if attempt == attempts:
                 raise
         sleep(0.25 * attempt)
     raise RuntimeError("unreachable retry state")
+
+
+CIRCUIT_BREAKER_403_LIMIT = 3
+
+
+def _failure_summary_html(watch_name: str, theatre_id: str, theatre_name: str, failures: list[tuple[str, str]]) -> str:
+    """Build one Telegram summary for all showtimes that failed in a scan."""
+    count = len(failures)
+    noun = "showtime" if count == 1 else "showtimes"
+    errors = sorted({error for _, error in failures})
+    return (
+        f"❌ <b>Seat scan failed — {html.escape(watch_name)}</b>\n"
+        f"{html.escape(theatre_name or 'Theatre')} · #{html.escape(theatre_id)}\n\n"
+        f"{count} {noun} could not be checked this scan.\n"
+        + "\n".join(html.escape(error) for error in errors)
+        + f"\nThe watcher will retry automatically in about 5 min.\n\n"
+        f"📖 <code>/seatinfo {html.escape(watch_name)}</code>"
+    )
 
 
 def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=None, sleep=time.sleep, watch_id: str | None = None) -> dict:
@@ -340,6 +365,8 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
         raise ValueError("Seat watch was not found")
     append_log(log_path, "info", "seat watcher scan started")
     result = {"watches": 0, "showtimes": 0, "failures": 0, "newSeats": 0}
+    consecutive_403s = 0
+    circuit_open = False
 
     for current_watch_id, watch in config["watches"].items():
         if watch_id and current_watch_id != watch_id:
@@ -351,6 +378,8 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
         watch_name = str(watch["name"])
         rule = watch["rule"]
         watch_state = state.setdefault("watches", {}).setdefault(current_watch_id, {"showtimes": {}})
+        # Failures grouped by recipient routing so each audience gets one summary.
+        failure_groups: dict[tuple, dict] = {}
         for showtime_id, showtime in watch.get("showtimes", {}).items():
             if not showtime.get("enabled"):
                 continue
@@ -358,6 +387,19 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
             showtime_id = str(showtime_id)
             send_notification = (lambda text: notify_watch(current_watch_id, showtime, text)) if notify_watch else notify
             current = watch_state.setdefault("showtimes", {}).setdefault(showtime_id, {})
+
+            def record_failure(error: Exception) -> None:
+                result["failures"] += 1
+                checked_at = datetime.now(timezone.utc).isoformat()
+                current.update({"lastCheckedAt": checked_at, "lastCheckStatus": "failed", "lastError": str(error)})
+                append_log(log_path, "error", f"watch={watch_name} showtime={showtime_id} cineplex availability call failed: {type(error).__name__}: {error}")
+                routing = (showtime.get("notifyDefaults", True), tuple(sorted(showtime.get("subscribers", []))))
+                group = failure_groups.setdefault(routing, {"showtime": showtime, "failures": []})
+                group["failures"].append((showtime_id, str(error)))
+
+            if circuit_open:
+                record_failure(RuntimeError("Skipped: Cineplex is returning HTTP 403 Forbidden (rate limited)"))
+                continue
             try:
                 selected = current.get("selectedSeats", {})
                 if not selected:
@@ -393,6 +435,7 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
                 }
                 current.update({"lastCheckedAt": checked_at, "lastCheckStatus": "success"})
                 current.pop("lastError", None)
+                consecutive_403s = 0
                 found = sum(status == "Available" for seat_id, status in seat_availabilities.items() if seat_id in selected)
                 append_log(log_path, "info", f"watch={watch_name} showtime={showtime_id} selected_available={found}")
                 if new_seats:
@@ -407,23 +450,23 @@ def scan_all(root: Path, *, fetch_json=request_json, notify=None, notify_watch=N
                         except Exception as error:  # Do not hide delivery error from the durable log.
                             append_log(log_path, "error", f"watch={watch_name} showtime={showtime_id} telegram delivery failed: {type(error).__name__}")
             except (HTTPError, URLError, ValueError, json.JSONDecodeError) as error:
-                result["failures"] += 1
-                checked_at = datetime.now(timezone.utc).isoformat()
-                current.update({"lastCheckedAt": checked_at, "lastCheckStatus": "failed", "lastError": str(error)})
-                append_log(log_path, "error", f"watch={watch_name} showtime={showtime_id} cineplex availability call failed: {type(error).__name__}: {error}")
-                if send_notification:
-                    try:
-                        display_time = str(showtime.get("displayTime") or "Time unavailable")
-                        send_notification(
-                            f"❌ <b>Seat scan failed — {html.escape(watch_name)}</b>\n"
-                            f"{html.escape(str(watch.get('theatreName') or 'Theatre'))} · #{html.escape(theatre_id)}\n\n"
-                            f"<a href=\"{html.escape(preview_url(theatre_id, showtime_id), quote=True)}\">#{html.escape(showtime_id)} · {html.escape(display_time)}</a>\n\n"
-                            f"{html.escape(str(error))}\n"
-                            f"The watcher will retry automatically in about 5 min.\n\n"
-                            f"📖 <code>/seatinfo {html.escape(watch_name)}</code>"
-                        )
-                    except Exception as notify_error:
-                        append_log(log_path, "error", f"watch={watch_name} showtime={showtime_id} telegram failure delivery failed: {type(notify_error).__name__}")
+                record_failure(error)
+                if isinstance(error, HTTPError) and error.code == 403:
+                    consecutive_403s += 1
+                    if consecutive_403s >= CIRCUIT_BREAKER_403_LIMIT and not circuit_open:
+                        circuit_open = True
+                        append_log(log_path, "error", f"cineplex circuit breaker open after {consecutive_403s} consecutive HTTP 403 failures; skipping remaining showtimes this scan")
+                else:
+                    consecutive_403s = 0
+        for group in failure_groups.values():
+            send_summary = (lambda text, showtime=group["showtime"]: notify_watch(current_watch_id, showtime, text)) if notify_watch else notify
+            if not send_summary:
+                continue
+            try:
+                send_summary(_failure_summary_html(watch_name, theatre_id, str(watch.get("theatreName") or ""), group["failures"]))
+                append_log(log_path, "info", f"watch={watch_name} telegram failure summary handled failures={len(group['failures'])}")
+            except Exception as notify_error:
+                append_log(log_path, "error", f"watch={watch_name} telegram failure delivery failed: {type(notify_error).__name__}")
         statuses = [item.get("lastCheckStatus") for item in watch_state["showtimes"].values()]
         watch_state["lastCheckedAt"] = datetime.now(timezone.utc).isoformat()
         watch_state["lastCheckStatus"] = "failed" if "failed" in statuses else "success"
