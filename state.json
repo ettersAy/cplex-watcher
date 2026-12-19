@@ -81,9 +81,9 @@
       "alerted": true
     }
   },
-  "lastTicketCheckSlot": 998722,
+  "lastTicketCheckSlot": 998723,
   "seatWatcherRunAlerts": [
     "47900463778:1:queued"
   ],
-  "lastDuneNewDateCheckSlot": 998722
+  "lastDuneNewDateCheckSlot": 998723
 }
