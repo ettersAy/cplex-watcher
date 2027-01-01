@@ -1,5 +1,3 @@
-[26-12-17 07:00:55] [info] watch=Dune: Part 3 showtime=405809 selected_available=0
-[26-12-17 07:00:55] [info] watch=Dune: Part 3 showtime=405810 cineplex availability call initiated
 [26-12-17 07:00:55] [info] watch=Dune: Part 3 showtime=405810 selected_available=0
 [26-12-17 07:00:55] [info] watch=Dune: Part 3 showtime=405811 cineplex availability call initiated
 [26-12-17 07:00:55] [info] watch=Dune: Part 3 showtime=405811 selected_available=0
@@ -998,3 +996,5 @@
 [26-12-31 17:26:34] [info] seat watcher scan completed watches=0 showtimes=0 failures=0 new_seats=0
 [26-12-31 22:02:31] [info] seat watcher scan started
 [26-12-31 22:02:31] [info] seat watcher scan completed watches=0 showtimes=0 failures=0 new_seats=0
+[27-01-01 05:54:41] [info] seat watcher scan started
+[27-01-01 05:54:41] [info] seat watcher scan completed watches=0 showtimes=0 failures=0 new_seats=0
